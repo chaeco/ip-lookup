@@ -212,8 +212,8 @@
 
 <span class="tok-comment">// 查询当前公网 IP 信息</span>
 <span class="tok-var">const</span> self = <span class="tok-var">await</span> lookup.lookupSelf();
-console.log(self.ip, self.country, self.isp);
-<span class="tok-comment">// 静态示例：203.0.113.7  undefined  undefined</span></code></pre>
+console.log(self.ip, self.country ?? '未知', self.isp ?? '未知');
+<span class="tok-comment">// 文档保留地址示例：203.0.113.7，归属地和运营商均未知。</span></code></pre>
       </div>
 
       <div class="demo__panel" id="tab-ip" role="tabpanel" data-panel="ip">
