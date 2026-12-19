@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-19
+
+### Fixed
+
+- Include original TypeScript in the published JS source map for debugging.
+- Keep independent provider rotation for self and explicit-IP lookups.
+- Reject invalid input before network access and retry compatible providers when a response has no valid address.
+- Mark project-site examples as synthetic and distinguish unavailable risk flags from false values.
+- Identify outgoing requests with the project name instead of a stale version from a different brand.
+- Align the lockfile with the package and reject mismatched tags before publishing. Check the real ESM tarball offline.
+
 ## [0.1.3] - 2026-08-20
 
 ### Fixed

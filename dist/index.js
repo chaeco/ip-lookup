@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import axios, { AxiosError } from 'axios';
 
 /** 判断是否为对象字典 */
@@ -255,17 +256,19 @@ class IpLookupPlugin {
     http;
     /** Provider 列表 */
     providers;
-    /** 下一次轮转起始下标 */
-    cursor;
+    /** 查询模式各自持有其兼容服务商列表的下一次下标。 */
+    cursors;
     constructor(options = {}) {
-        this.providers = options.providers ?? defaultProviders;
-        this.cursor = options.startIndex ?? 0;
+        this.providers = [...(options.providers ?? defaultProviders)];
+        const startIndex = options.startIndex ?? 0;
+        const cursor = Number.isSafeInteger(startIndex) ? startIndex : 0;
+        this.cursors = { self: cursor, ip: cursor };
         this.http = axios.create({
             timeout: options.timeout ?? 8000,
             maxRedirects: 3,
             headers: {
                 Accept: 'application/json,text/plain,*/*',
-                'User-Agent': 'ZorvethIpLookup/0.1.2',
+                'User-Agent': 'ChaecoIpLookup (+https://github.com/chaeco/ip-lookup)',
             },
         });
     }
@@ -279,32 +282,34 @@ class IpLookupPlugin {
     }
     /** 查询 IP 信息并自动轮转可用 Provider */
     async lookup(ip) {
-        const mode = ip ? 'ip' : 'self';
-        const providers = this.getRotatedProviders(mode);
+        const requestedIp = ip?.trim();
+        if (requestedIp !== undefined && !isIP(requestedIp)) {
+            throw new TypeError('请输入有效的 IPv4 或 IPv6 地址');
+        }
+        const mode = requestedIp === undefined ? 'self' : 'ip';
+        const providers = this.providers.filter((provider) => provider.modes.includes(mode));
         const reasons = [];
-        for (const provider of providers) {
+        const count = providers.length;
+        if (count === 0)
+            throw new IpLookupError(['没有支持当前查询模式的服务商']);
+        const start = ((this.cursors[mode] % count) + count) % count;
+        for (let offset = 0; offset < count; offset++) {
+            const index = (start + offset) % count;
+            const provider = providers[index];
             try {
-                const raw = await this.fetchProvider(provider, ip);
-                const result = provider.parse(raw, { ip });
-                this.cursor =
-                    (this.providers.findIndex((item) => item.name === provider.name) + 1) %
-                        this.providers.length;
-                return result;
+                const raw = await this.fetchProvider(provider, requestedIp);
+                const result = provider.parse(raw, { ip: requestedIp });
+                const resultIp = typeof result?.ip === 'string' ? result.ip.trim() : '';
+                if (!isIP(resultIp))
+                    throw new Error('响应未包含有效的 IP 地址');
+                this.cursors[mode] = (index + 1) % count;
+                return { ...result, ip: resultIp };
             }
             catch (error) {
                 reasons.push(`${provider.name}: ${this.getErrorMessage(error)}`);
             }
         }
         throw new IpLookupError(reasons);
-    }
-    /** 按轮转下标获取 Provider */
-    getRotatedProviders(mode) {
-        const enabledProviders = this.providers.filter((provider) => provider.modes.includes(mode));
-        const normalizedCursor = enabledProviders.length === 0 ? 0 : this.cursor % enabledProviders.length;
-        return [
-            ...enabledProviders.slice(normalizedCursor),
-            ...enabledProviders.slice(0, normalizedCursor),
-        ];
     }
     /** 请求单个 Provider */
     async fetchProvider(provider, ip) {

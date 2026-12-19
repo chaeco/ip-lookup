@@ -59,7 +59,7 @@ interface IpLookupProvider {
 interface IpLookupOptions {
     /** 请求超时时间，单位毫秒 */
     timeout?: number;
-    /** 初始 Provider 下标 */
+    /** 每种查询模式在其兼容服务商列表中的初始下标（从 0 开始） */
     startIndex?: number;
     /** 自定义 Provider 列表 */
     providers?: readonly IpLookupProvider[];
@@ -77,8 +77,8 @@ declare class IpLookupPlugin {
     private readonly http;
     /** Provider 列表 */
     private readonly providers;
-    /** 下一次轮转起始下标 */
-    private cursor;
+    /** 查询模式各自持有其兼容服务商列表的下一次下标。 */
+    private readonly cursors;
     constructor(options?: IpLookupOptions);
     /** 查询当前公网 IP 信息 */
     lookupSelf(): Promise<IpLookupResult>;
@@ -86,8 +86,6 @@ declare class IpLookupPlugin {
     lookupIp(ip: string): Promise<IpLookupResult>;
     /** 查询 IP 信息并自动轮转可用 Provider */
     lookup(ip?: string): Promise<IpLookupResult>;
-    /** 按轮转下标获取 Provider */
-    private getRotatedProviders;
     /** 请求单个 Provider */
     private fetchProvider;
     /** 获取错误信息 */

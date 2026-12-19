@@ -18,7 +18,7 @@ const config = [
     plugins: [
       nodeResolve({ extensions: ['.ts', '.js'] }),
       commonjs(),
-      typescript({ tsconfig: './tsconfig.json' }),
+      typescript({ tsconfig: './tsconfig.json', sourceMap: true, inlineSources: true }),
     ],
     external,
   },

@@ -16,13 +16,15 @@
 - 🔌 **可扩展** — 实现 `IpLookupProvider` 接口即可接入自定义数据源
 - 🛡️ **数据丰富** — 国家、地区、城市、运营商、ASN、坐标、代理/VPN/Tor 标记
 - 🔍 **类型安全** — TypeScript 严格模式，全程显式类型
-- 🧪 **测试完善** — 51 个测试用例，语句覆盖率 98%
+- 🧪 **离线测试** — 使用模拟服务商验证输入、响应与轮转；不对外发请求
 
 ## 安装
 
 ```bash
 npm install @chaeco/ip-lookup
 ```
+
+**0.1.4：** 指定地址无效时直接拒绝，不访问服务商；返回的 IP 无效时切换至下一个兼容源。查询本机与指定地址分别轮转。[版本记录](./CHANGELOG.md)。
 
 ## 快速开始
 
@@ -45,7 +47,7 @@ console.log(info.country, info.asn, info.organization)
 - [API](#api)
   - [createIpLookupPlugin](#createiplookuppluginoptions)
   - [plugin.lookupSelf()](#pluginlookupself)
-  - [plugin.lookupIp(ip)](#pluginlookupipp)
+  - [plugin.lookupIp(ip)](#pluginlookupipip-string)
   - [IpLookupResult](#iplookupresult)
   - [错误处理](#错误处理)
 - [内置服务商](#内置服务商)
@@ -60,11 +62,13 @@ console.log(info.country, info.asn, info.organization)
 
 **选项：**
 
-| 选项         | 类型                 | 默认值             | 说明                 |
-| ------------ | -------------------- | ------------------ | -------------------- |
-| `timeout`    | `number`             | `8000`             | 请求超时时间（毫秒） |
-| `startIndex` | `number`             | `0`                | 轮转起始服务商下标   |
-| `providers`  | `IpLookupProvider[]` | `defaultProviders` | 自定义服务商列表     |
+| 选项         | 类型                 | 默认值             | 说明                                                |
+| ------------ | -------------------- | ------------------ | --------------------------------------------------- |
+| `timeout`    | `number`             | `8000`             | 请求超时时间（毫秒）                                |
+| `startIndex` | `number`             | `0`                | 每种模式在其兼容服务商列表中的起始下标（从 0 开始） |
+| `providers`  | `IpLookupProvider[]` | `defaultProviders` | 自定义服务商列表                                    |
+
+查询指定 IP 前会先校验 IPv4 / IPv6；无效输入不发送请求。服务商缺少有效 IP 时尝试下一个兼容源。位置、网络和风险字段取决于来源，缺失表示未知，不等同于 `false`。
 
 ### `plugin.lookupSelf()`
 
@@ -170,6 +174,8 @@ npm test
 
 # 构建
 npm run build
+npm run check:release
+npm run check:package
 ```
 
 ## License

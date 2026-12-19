@@ -64,7 +64,7 @@ export interface IpLookupProvider {
 export interface IpLookupOptions {
   /** 请求超时时间，单位毫秒 */
   timeout?: number
-  /** 初始 Provider 下标 */
+  /** 每种查询模式在其兼容服务商列表中的初始下标（从 0 开始） */
   startIndex?: number
   /** 自定义 Provider 列表 */
   providers?: readonly IpLookupProvider[]

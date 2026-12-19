@@ -16,13 +16,15 @@ A unified IP lookup plugin with rotating public providers and normalized results
 - 🔌 **Extensible** — Implement `IpLookupProvider` for custom data sources
 - 🛡️ **Rich Data** — Country, region, city, ISP, ASN, coordinates, proxy/VPN/Tor flags
 - 🔍 **Full Type Safety** — TypeScript strict mode, explicit types throughout
-- 🧪 **Well Tested** — 51 test cases, 98% statement coverage
+- 🧪 **Offline tests** — Validate input, responses and rotation with stub providers, without external queries
 
 ## Installation
 
 ```bash
 npm install @chaeco/ip-lookup
 ```
+
+**0.1.4:** Explicit IP lookups reject invalid input before any provider request. A syntactically invalid returned address triggers fallback. Self and explicit-IP lookups rotate independently. [Release notes](./CHANGELOG.md).
 
 ## Quick Start
 
@@ -45,7 +47,7 @@ console.log(info.country, info.asn, info.organization)
 - [API](#api)
   - [createIpLookupPlugin](#createiplookuppluginoptions)
   - [plugin.lookupSelf()](#pluginlookupself)
-  - [plugin.lookupIp(ip)](#pluginlookupipp)
+  - [plugin.lookupIp(ip)](#pluginlookupipip-string)
   - [IpLookupResult](#iplookupresult)
   - [Error Handling](#error-handling)
 - [Built-in Providers](#built-in-providers)
@@ -60,11 +62,13 @@ Creates a new `IpLookupPlugin` instance.
 
 **Options:**
 
-| Option       | Type                 | Default            | Description                         |
-| ------------ | -------------------- | ------------------ | ----------------------------------- |
-| `timeout`    | `number`             | `8000`             | Request timeout in milliseconds     |
-| `startIndex` | `number`             | `0`                | Initial provider index for rotation |
-| `providers`  | `IpLookupProvider[]` | `defaultProviders` | Custom provider list                |
+| Option       | Type                 | Default            | Description                                                          |
+| ------------ | -------------------- | ------------------ | -------------------------------------------------------------------- |
+| `timeout`    | `number`             | `8000`             | Request timeout in milliseconds                                      |
+| `startIndex` | `number`             | `0`                | Initial index in the compatible providers for each mode (zero-based) |
+| `providers`  | `IpLookupProvider[]` | `defaultProviders` | Custom provider list                                                 |
+
+Invalid IPv4 or IPv6 input is rejected before any request. A provider response without a valid IP falls through to the next compatible provider. Location, network and risk fields depend on the source; a missing value is unknown, not `false`.
 
 ### `plugin.lookupSelf()`
 
@@ -170,6 +174,8 @@ npm test
 
 # Build
 npm run build
+npm run check:release
+npm run check:package
 ```
 
 ## License

@@ -47,9 +47,9 @@
           <p class="eyebrow reveal">8 个公共源自动轮转 · 零配置容错</p>
           <h1 class="hero__title">
             <span class="line"><span class="word">一个 API</span></span>
-            <span class="line"><span class="word">查询</span><span class="word accent">任何 IP</span></span>
+            <span class="line"><span class="word">查询</span><span class="word accent">公网 IP</span></span>
           </h1>
-          <p class="hero__lead reveal">@chaeco/ip-lookup 把 ip.sb、ipwhois、DB-IP、GeoJS 等 8 个公共 IP 服务商封装成统一接口——失败自动轮转下一个源，返回归一化结果。国家、城市、运营商、ASN、经纬度、代理 / VPN / Tor 标记，一次拿到。</p>
+          <p class="hero__lead reveal">@chaeco/ip-lookup 把 ip.sb、ipwhois、DB-IP、GeoJS 等 8 个公共 IP 服务商封装成统一接口——请求失败或返回无效 IP 时切换到下一兼容源，返回归一化结果。可获得哪些地理、网络和风险字段取决于命中的服务商；未提供的字段保持未知。</p>
           <div class="hero__actions reveal">
             <a class="btn btn--solid" href="#install">npm install @chaeco/ip-lookup</a>
             <a class="btn btn--ghost" href="#demo">看用法 ↓</a>
@@ -57,12 +57,12 @@
         </div>
 
         <!-- 活终端：查询 → 轮转 → 归一化结果 -->
-        <div class="terminal reveal" aria-label="IP Lookup 查询演示终端">
+        <div class="terminal reveal" aria-label="IP Lookup 静态查询示例">
           <div class="terminal__bar">
             <span class="terminal__dot" aria-hidden="true"></span>
             <span class="terminal__dot" aria-hidden="true"></span>
             <span class="terminal__dot" aria-hidden="true"></span>
-            <span class="terminal__title">ip-lookup — lookup.ts</span>
+            <span class="terminal__title">静态示例 · 不发送查询</span>
           </div>
           <div class="terminal__body">
             <pre class="terminal__code" id="terminalCode"><code></code></pre>
@@ -88,21 +88,21 @@
     [
       {
         "code": "const self = await lookup.lookupSelf();",
-        "sql":    "provider: \"db-ip\"",
-        "params": "{\n  ip: \"203.0.113.7\",\n  country: \"United States\",\n  countryCode: \"US\",\n  region: \"California\",\n  city: \"Mountain View\"\n}",
-        "result": "isProxy: false · isVpn: false · isTor: false"
+        "sql": "provider: \"ipify\"",
+        "params": "{ ip: \"203.0.113.7\" }",
+        "result": "代理 / VPN / Tor：未知（服务商未提供）"
       },
       {
-        "code": "const info = await lookup.lookupIp('8.8.8.8');",
-        "sql":    "provider: \"ipwhois\"",
-        "params": "{\n  ip: \"8.8.8.8\",\n  country: \"United States\",\n  isp: \"Google LLC\",\n  asn: \"15169\",\n  organization: \"Google LLC\"\n}",
-        "result": "isProxy: false · isVpn: false · isTor: false"
+        "code": "const info = await lookup.lookupIp(ipFromUser);",
+        "sql": "provider: \"ipapi-is\"",
+        "params": "{ ip: \"198.51.100.12\", countryCode: \"US\", isProxy: false }",
+        "result": "代理：否 · VPN、Tor：未知（服务商未提供）"
       },
       {
-        "code": "const p = await lookup.lookupIp('185.220.101.1'); // Tor",
-        "sql":    "provider: \"geo-js\"",
-        "params": "{\n  ip: \"185.220.101.1\",\n  country: \"Germany\",\n  isp: \"Vektor TOR\",\n  asn: \"25577\"\n}",
-        "result": "isProxy: true · isVpn: true · isTor: true"
+        "code": "const info = await lookup.lookupIp(ipFromUser);",
+        "sql": "provider: \"geojs\"",
+        "params": "{ ip: \"192.0.2.10\", countryCode: \"DE\" }",
+        "result": "代理 / VPN / Tor：未知（服务商未提供）"
       }
     ]
     </script>
@@ -141,7 +141,7 @@
           <div class="card__icon" aria-hidden="true">→</div>
           <h3 class="card__title">统一结果</h3>
           <p class="card__body">无论哪个服务商命中，返回的都是同一个 <code>IpLookupResult</code>。字段用归一化工具兜底——数字当字符串来、字符串当数字来，都能安全转换。</p>
-          <pre class="card__code"><code><span class="tok-var">const</span> info = <span class="tok-var">await</span> lookup.lookupIp(<span class="tok-str">'8.8.8.8'</span>);
+          <pre class="card__code"><code><span class="tok-var">const</span> info = <span class="tok-var">await</span> lookup.lookupIp(<span class="tok-str">ipFromUser</span>);
 <span class="tok-comment">// { ip, country, isp, asn, latitude, … }</span></code></pre>
         </article>
         <article class="card reveal">
@@ -154,8 +154,8 @@
         <article class="card reveal">
           <div class="card__icon" aria-hidden="true">!</div>
           <h3 class="card__title">安全标记</h3>
-          <p class="card__body">代理、VPN、Tor 出口节点标记是查询结果的一等公民——不靠猜，直接读每个服务商的公开字段。</p>
-          <pre class="card__code"><code><span class="tok-var">if</span> (info.isProxy) {
+          <p class="card__body">仅在服务商明确提供时返回代理、VPN 或 Tor 标记。缺少字段表示未知，不能当成“否”。</p>
+          <pre class="card__code"><code><span class="tok-var">if</span> (info.isProxy === true) {
   <span class="tok-comment">// 风控逻辑从这里开始</span>
 }</code></pre>
         </article>
@@ -213,19 +213,19 @@
 <span class="tok-comment">// 查询当前公网 IP 信息</span>
 <span class="tok-var">const</span> self = <span class="tok-var">await</span> lookup.lookupSelf();
 console.log(self.ip, self.country, self.isp);
-<span class="tok-comment">// → 203.0.113.7  China  China Telecom</span></code></pre>
+<span class="tok-comment">// 静态示例：203.0.113.7  undefined  undefined</span></code></pre>
       </div>
 
       <div class="demo__panel" id="tab-ip" role="tabpanel" data-panel="ip">
-        <pre class="demo__code"><code><span class="tok-comment">// 查询指定 IP —— 例如风控 / 审计场景</span>
-<span class="tok-var">const</span> info = <span class="tok-var">await</span> lookup.lookupIp(<span class="tok-str">'8.8.8.8'</span>);
+        <pre class="demo__code"><code><span class="tok-comment">// 查询指定 IP，ipFromUser 是你自己的输入</span>
+<span class="tok-var">const</span> info = <span class="tok-var">await</span> lookup.lookupIp(<span class="tok-str">ipFromUser</span>);
 
 console.log(info.countryCode, info.asn);
-<span class="tok-comment">// → US  15169</span>
+<span class="tok-comment">// 字段为 undefined 时，服务商未提供；请显示为“未知”</span>
 
 <span class="tok-comment">// 代理 / VPN / Tor 标记</span>
-<span class="tok-var">if</span> (info.isProxy || info.isTor) {
-  <span class="tok-comment">// 命中异常流量</span>
+<span class="tok-var">if</span> (info.isProxy === true || info.isTor === true) {
+  <span class="tok-comment">// 仅作为风险提示，不等同于确认异常流量</span>
 }</code></pre>
       </div>
 
@@ -274,7 +274,7 @@ console.log(info.countryCode, info.asn);
         <p class="eyebrow">开始使用</p>
         <h2 class="cta__title">八个公共源，一次安装。</h2>
         <pre class="cta__cmd"><code>$ npm install @chaeco/ip-lookup</code><span class="cta__cursor" aria-hidden="true"></span></pre>
-        <p class="cta__note">Node.js ≥ 18 · 仅依赖 axios · MIT</p>
+        <p class="cta__note">v0.1.4 · Node.js ≥ 18 · ESM · <a href="https://github.com/chaeco/ip-lookup/blob/main/CHANGELOG.md">版本记录</a></p>
         <div class="cta__actions">
           <a class="btn btn--solid" href="https://github.com/chaeco/ip-lookup" target="_blank" rel="noopener">GitHub →</a>
           <a class="btn btn--ghost" href="https://github.com/chaeco/ip-lookup#readme" target="_blank" rel="noopener">阅读文档</a>

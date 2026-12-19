@@ -1,11 +1,21 @@
+import axios from 'axios'
 import { describe, it, expect, vi } from 'vitest'
-import { IpLookupPlugin } from '../plugin'
+import { IpLookupPlugin } from '../index'
 import type { IpLookupProvider } from '../types'
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios')
   const mockAxiosInstance = {
     get: vi.fn((url: string) => {
+      if (url === '/text-url') {
+        return Promise.resolve({ data: '2001:db8::10' })
+      }
+      if (url.startsWith('https://api.ip.sb/')) {
+        return Promise.resolve({ data: { success: false, message: 'fixture unavailable' } })
+      }
+      if (url.startsWith('https://ipwhois.app/')) {
+        return Promise.resolve({ data: { ip: ' 203.0.113.88 ' } })
+      }
       if (url === '/fail-url') {
         return Promise.reject(new Error('parse failed'))
       }
@@ -134,11 +144,70 @@ describe('IpLookupPlugin', () => {
     expect(result.provider).toBe('mock-text')
   })
 
-  it('rotates provider cursor across lookup calls', async () => {
-    const plugin = new IpLookupPlugin({ providers: [mockProvider, mockProvider] })
-    await plugin.lookupSelf()
+  it('rotates each filtered provider list without resetting or skipping the other mode', async () => {
+    const provider = (name: string, modes: IpLookupProvider['modes']): IpLookupProvider => ({
+      ...mockProvider,
+      name,
+      modes,
+      parse: (raw) => ({ ...mockProvider.parse(raw, {}), provider: name }),
+    })
+    const plugin = new IpLookupPlugin({
+      providers: [
+        provider('a', ['self', 'ip']),
+        provider('b', ['ip']),
+        provider('c', ['self', 'ip']),
+        provider('d', ['self']),
+      ],
+    })
+    const results = [
+      await plugin.lookupSelf(),
+      await plugin.lookupIp('203.0.113.88'),
+      await plugin.lookupSelf(),
+      await plugin.lookupIp('203.0.113.88'),
+      await plugin.lookupSelf(),
+      await plugin.lookupIp('203.0.113.88'),
+      await plugin.lookupSelf(),
+    ]
+    expect(results.map((result) => result.provider)).toEqual(['a', 'a', 'c', 'b', 'd', 'c', 'a'])
+  })
+
+  it('ignores HTTP-success error payloads and continues with the real default parsers', async () => {
+    vi.clearAllMocks()
+    const plugin = new IpLookupPlugin()
     const result = await plugin.lookupSelf()
-    expect(result.provider).toBe('mock-success')
+    expect(result).toMatchObject({ ip: '203.0.113.88', provider: 'ipwhois' })
+    const http = vi.mocked(axios.create).mock.results[0].value
+    expect(http.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects invalid IP input without any outbound request', async () => {
+    vi.clearAllMocks()
+    const plugin = new IpLookupPlugin()
+    await expect(plugin.lookupIp('')).rejects.toBeInstanceOf(TypeError)
+    await expect(plugin.lookupIp('not an IP')).rejects.toBeInstanceOf(TypeError)
+    const http = vi.mocked(axios.create).mock.results[0].value
+    expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('validates IPv6 input and forwards the trimmed parsed address', async () => {
+    const buildUrl = vi.fn(() => '/mock-url')
+    const plugin = new IpLookupPlugin({ providers: [{ ...mockProvider, buildUrl }] })
+    await plugin.lookupIp(' 2001:db8::4 ')
+    expect(buildUrl).toHaveBeenCalledWith({ ip: '2001:db8::4' })
+  })
+
+  it('rejects an invalid result rather than returning an IP-looking label', async () => {
+    const plugin = new IpLookupPlugin({
+      providers: [
+        { ...mockProvider, parse: (raw) => ({ ...mockProvider.parse(raw, {}), ip: 'not-an-ip' }) },
+      ],
+    })
+    await expect(plugin.lookupSelf()).rejects.toThrow('响应未包含有效的 IP 地址')
+  })
+
+  it('reports that no provider supports the selected mode', async () => {
+    const plugin = new IpLookupPlugin({ providers: [mockSelfOnly] })
+    await expect(plugin.lookupIp('203.0.113.88')).rejects.toThrow('没有支持当前查询模式的服务商')
   })
 
   it('creates instance with custom startIndex', () => {
