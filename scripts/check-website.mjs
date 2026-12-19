@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 
 const root = new URL('../', import.meta.url)
 const read = (file) => readFileSync(new URL(file, root), 'utf8')
+const packageVersion = JSON.parse(read('package.json')).version
 const providerNames = [
   ...read('src/providers.ts')
     .split('export const defaultProviders')[1]
@@ -42,6 +43,10 @@ for (const [file, language] of [
 ]) {
   const html = read(file)
   assert.ok(html.includes(`lang="${language}"`))
+  assert.ok(
+    html.includes(`data-package-version>v${packageVersion}</span>`),
+    `${file}: stale version`
+  )
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])
   assert.equal(ids.length, new Set(ids).size, `${file}: duplicate HTML id`)
   for (const anchor of ['top', 'why', 'providers', 'demo', 'custom', 'install'])
