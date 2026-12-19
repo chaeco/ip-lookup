@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A typed Node.js API for public IP lookups. Eight rotating providers, optional fields that stay unknown, and a static documentation example.">
+  <title>IP Lookup · Chaeco</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="alternate" hreflang="zh-CN" href="../">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">Skip to content</a>
+  <header class="mast">
+    <div class="shell mast__inner">
+      <a href="#top" class="brand">
+        <img src="../mark.svg" width="32" height="32" alt="">
+        <span><strong>ip-lookup</strong><small>Chaeco</small></span>
+      </a>
+      <nav aria-label="Documentation" class="nav">
+        <a href="#why">Flow</a>
+        <a href="#demo">Example</a>
+        <a href="#providers">Providers</a>
+      </nav>
+      <div class="mast__actions">
+        <button type="button" data-theme-toggle hidden>Light</button>
+        <a href="../" lang="zh-CN" hreflang="zh-CN">简体中文</a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="shell hero" id="top" aria-labelledby="hero-title">
+      <div class="hero__copy">
+        <p class="eyebrow">Network utility / Node.js 18+</p>
+        <h1 id="hero-title">One IP lookup.<br><em>Know the source.</em></h1>
+        <p class="lede">Look up your public IP or a specific IPv4/IPv6 address. Try the next compatible provider if a request fails; missing fields stay unknown.</p>
+        <div class="actions">
+          <a class="primary" href="#install">Install package</a>
+          <a class="secondary" href="#demo">See an example ↓</a>
+        </div>
+      </div>
+      <figure class="trace" aria-labelledby="trace-title">
+        <div class="trace__header"><figcaption id="trace-title">Adapter route</figcaption><span>self · ip</span></div>
+        <ol class="trace__steps">
+          <li><span class="trace__index">01</span><div><b>Select lookup mode</b><small>Current public IP or a validated address</small></div></li>
+          <li><span class="trace__index">02</span><div><b>Try compatible sources</b><small>Timeout or bad response → next provider</small></div></li>
+          <li><span class="trace__index">03</span><div><b>Return the first valid result</b><small>Result includes its provider; no field merging</small></div></li>
+        </ol>
+      </figure>
+    </section>
+    <div class="shell">
+      <dl class="facts">
+        <div><dt>8</dt><dd>Built-in adapters</dd></div>
+        <div><dt>2</dt><dd>Independent lookup cursors</dd></div>
+        <div><dt>8 s</dt><dd>Default timeout per request</dd></div>
+        <div><dt>ESM</dt><dd>Types included</dd></div>
+      </dl>
+    </div>
+    <section class="shell section" id="why" aria-labelledby="why-title">
+      <div class="section__header">
+        <p class="eyebrow">01 / Behavior</p>
+        <h2 id="why-title">One contract, clear boundaries.</h2>
+      </div>
+      <div class="principles">
+        <article><h3>Validate first</h3><p>Invalid address syntax raises TypeError without contacting a provider.</p></article>
+        <article><h3>Fail over, don’t combine</h3><p>No country code is still a usable result if the returned IP is valid. Only actual request, parse, or address failures advance the attempt.</p></article>
+        <article><h3>Unknown isn’t false</h3><p>An omitted risk flag is not a clean bill of health. Treat location as an estimate and the source’s risk flags as one input.</p></article>
+      </div>
+    </section>
+    <section class="shell section demo" id="demo" aria-labelledby="demo-title">
+      <div class="section__header">
+        <p class="eyebrow">02 / Static walkthrough</p>
+        <h2 id="demo-title">Read the response before using it.</h2>
+        <p>These reserved documentation addresses illustrate the shape of the response. This page never queries your IP or a public lookup provider.</p>
+      </div>
+      <div class="sample">
+        <div class="sample__tabs" data-sample-controls hidden aria-label="Choose an example">
+          <button type="button" data-sample="0" aria-pressed="true">Current IP</button>
+          <button type="button" data-sample="1" aria-pressed="false">Specific IP</button>
+          <button type="button" data-sample="2" aria-pressed="false">Invalid input</button>
+        </div>
+        <div class="sample__grid">
+          <div><p class="eyebrow">Call</p><pre><code id="sample-call">const result = await lookup.lookupSelf()</code></pre></div>
+          <div><p class="eyebrow">Returned fields (excerpt)</p><pre><code id="sample-output">{
+  "ip": "203.0.113.7",
+  "provider": "ipify"
+}</code></pre></div>
+        </div>
+        <div class="sample__footer">
+          <span class="source">Source <code id="sample-source">ipify</code></span>
+          <span id="sample-note" role="status">Proxy, VPN and Tor: unknown (not supplied).</span>
+        </div>
+      </div>
+      <script type="application/json" id="sample-data">[{"code":"const result = await lookup.lookupSelf()","provider":"ipify","output":"{\n  \"ip\": \"203.0.113.7\",\n  \"provider\": \"ipify\"\n}","message":"Proxy, VPN and Tor: unknown (not supplied)."},{"code":"const result = await lookup.lookupIp('198.51.100.12')","provider":"ipapi-is","output":"{\n  \"ip\": \"198.51.100.12\",\n  \"provider\": \"ipapi-is\",\n  \"countryCode\": \"US\",\n  \"isProxy\": false\n}","message":"Proxy: provider reports no. VPN and Tor: unknown."},{"code":"await lookup.lookupIp('not-an-ip')","provider":"Not contacted","output":"TypeError","message":"Invalid input stops before any provider request."}]</script>
+    </section>
+    <section class="shell section" id="providers" aria-labelledby="providers-title">
+      <div class="section__header">
+        <p class="eyebrow">03 / Compatibility</p>
+        <h2 id="providers-title">Which providers handle each mode?</h2>
+        <p>This is the installed adapter matrix, not a live provider health check. Availability and optional fields vary.</p>
+      </div>
+      <div class="table-box" tabindex="0" role="region" aria-labelledby="providers-title">
+        <table>
+          <thead><tr><th scope="col">Provider</th><th scope="col">Self</th><th scope="col">By IP</th><th scope="col">Response</th></tr></thead>
+          <tbody><tr><th scope="row">ip.sb</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">ipwhois</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">freeipapi</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">DB-IP</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">GeoJS</th><td>No</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">ipapi.is</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">ipify</th><td>Yes</td><td>No</td><td>JSON</td></tr>
+<tr><th scope="row">Cloudflare Trace</th><td>Yes</td><td>No</td><td>Text</td></tr></tbody>
+        </table>
+      </div>
+      <details id="custom" class="detail"><summary>Build a custom adapter</summary>
+        <p>Implement IpLookupProvider with name, supported modes, response type, URL builder, and parser. Passing providers replaces the built-in list.</p>
+        <a href="https://github.com/chaeco/ip-lookup/blob/main/README.md#custom-providers">Read the adapter example ↗</a>
+      </details>
+      <details class="detail"><summary>What leaves your application?</summary>
+        <p>Calling the installed package sends the requested address to attempted providers. A self lookup exposes the caller’s public egress IP to the provider. Keep raw responses out of logs unless you need them.</p>
+      </details>
+    </section>
+    <section class="shell section install" id="install" aria-labelledby="install-title">
+      <div class="section__header">
+        <p class="eyebrow">04 / Integration</p>
+        <h2 id="install-title">Add a typed lookup to Node.js.</h2>
+        <p>Node.js 18+ · ESM · TypeScript types included. The package uses Axios at runtime.</p>
+      </div>
+      <div class="install__blocks">
+        <div class="copy-box"><pre><code id="install-command">npm install @chaeco/ip-lookup</code></pre><button type="button" data-copy="install-command" hidden>Copy</button></div>
+        <div class="copy-box"><pre><code id="integration-example">import { createIpLookupPlugin } from '@chaeco/ip-lookup'
+
+const lookup = createIpLookupPlugin({ timeout: 3000 })
+const info = await lookup.lookupIp('8.8.8.8')
+
+console.log(info.ip, info.provider)
+console.log(info.isProxy ?? 'unknown')</code></pre><button type="button" data-copy="integration-example" hidden>Copy</button></div>
+      </div>
+      <div class="external"><a href="https://github.com/chaeco/ip-lookup/blob/main/README.md">Read API reference ↗</a><a href="https://www.npmjs.com/package/@chaeco/ip-lookup">npm ↗</a></div>
+    </section>
+  </main>
+  <footer class="shell footer">
+    <span>Chaeco / ip-lookup</span>
+    <a href="https://github.com/chaeco/ip-lookup">GitHub ↗</a>
+    <a href="https://github.com/chaeco/ip-lookup/blob/main/LICENSE">MIT</a>
+  </footer>
+</body>
+</html>

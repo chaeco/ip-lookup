@@ -52,7 +52,8 @@
     "test:watch": "vitest",
     "prepublishOnly": "npm run build",
     "check:release": "node scripts/check-release.mjs",
-    "check:package": "node scripts/check-package.mjs"
+    "check:package": "node scripts/check-package.mjs",
+    "check:website": "node scripts/check-website.mjs"
   },
   "engines": {
     "node": ">=18.0.0"

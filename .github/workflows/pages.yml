@@ -25,8 +25,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate JS syntax
-        run: node --check website/app.js
+      - name: Validate bilingual Pages
+        run: node scripts/check-website.mjs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

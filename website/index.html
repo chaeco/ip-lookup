@@ -1,296 +1,149 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IP Lookup — 轮转公共源 · 归一化结果 · 全类型安全</title>
-  <meta name="description" content="@chaeco/ip-lookup：统一 IP 查询插件。8 个内置公共服务商自动轮转容错，返回归一化 IpLookupResult，支持代理/VPN/Tor 检测。" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Ctext x='16' y='23' font-family='monospace' font-size='19' font-weight='700' fill='%2322d3ee' text-anchor='middle'%3E%26gt;_%3C/text%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="统一的 Node.js 公网 IP 查询接口。八个公共服务商轮转，缺失字段保留未知，文档示例不发送请求。">
+  <title>IP Lookup · Chaeco</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="alternate" hreflang="en" href="./en/">
+  <script src="./app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">跳到主要内容</a>
-
-  <!-- ── 背景氛围：网格 + 光标 ───────────────────────────── -->
-  <div class="backdrop" aria-hidden="true">
-    <div class="backdrop__grid"></div>
-    <div class="backdrop__glow"></div>
-  </div>
-
-  <!-- ── 导航 ────────────────────────────────────────────── -->
-  <header class="nav">
-    <div class="nav__inner">
-      <a class="brand" href="#top">
-        <span class="brand__mark" aria-hidden="true">&gt;_</span>
-        <span class="brand__name">ip-lookup</span>
+  <a href="#main" class="skip">跳到正文</a>
+  <header class="mast">
+    <div class="shell mast__inner">
+      <a href="#top" class="brand">
+        <img src="./mark.svg" width="32" height="32" alt="">
+        <span><strong>ip-lookup</strong><small>Chaeco</small></span>
       </a>
-      <nav class="nav__links" aria-label="页面导航">
-        <a href="#why">为什么</a>
+      <nav aria-label="文档导航" class="nav">
+        <a href="#why">流程</a>
+        <a href="#demo">示例</a>
         <a href="#providers">服务商</a>
-        <a href="#demo">用法</a>
-        <a href="#custom">自定义</a>
-        <a href="#install">安装</a>
       </nav>
-      <a class="btn btn--solid nav__cta" href="#install">开始使用</a>
+      <div class="mast__actions">
+        <button type="button" data-theme-toggle hidden>浅色</button>
+        <a href="./en/" lang="en" hreflang="en">English</a>
+      </div>
     </div>
   </header>
-
   <main id="main">
-
-    <!-- ── Hero：标语 + 活终端 ────────────────────────────── -->
-    <section class="hero" id="top">
-      <div class="hero__inner">
-        <div class="hero__copy">
-          <p class="eyebrow reveal">8 个公共源自动轮转 · 零配置容错</p>
-          <h1 class="hero__title">
-            <span class="line"><span class="word">一个 API</span></span>
-            <span class="line"><span class="word">查询</span><span class="word accent">公网 IP</span></span>
-          </h1>
-          <p class="hero__lead reveal">@chaeco/ip-lookup 把 ip.sb、ipwhois、DB-IP、GeoJS 等 8 个公共 IP 服务商封装成统一接口——请求失败或返回无效 IP 时切换到下一兼容源，返回归一化结果。可获得哪些地理、网络和风险字段取决于命中的服务商；未提供的字段保持未知。</p>
-          <div class="hero__actions reveal">
-            <a class="btn btn--solid" href="#install">npm install @chaeco/ip-lookup</a>
-            <a class="btn btn--ghost" href="#demo">看用法 ↓</a>
-          </div>
-        </div>
-
-        <!-- 活终端：查询 → 轮转 → 归一化结果 -->
-        <div class="terminal reveal" aria-label="IP Lookup 静态查询示例">
-          <div class="terminal__bar">
-            <span class="terminal__dot" aria-hidden="true"></span>
-            <span class="terminal__dot" aria-hidden="true"></span>
-            <span class="terminal__dot" aria-hidden="true"></span>
-            <span class="terminal__title">静态示例 · 不发送查询</span>
-          </div>
-          <div class="terminal__body">
-            <pre class="terminal__code" id="terminalCode"><code></code></pre>
-            <div class="terminal__output" id="terminalOutput">
-              <div class="terminal__row"><span class="tok-comment">-- 命中的服务商</span></div>
-              <div class="terminal__row tok-sql" id="termSql"></div>
-              <div class="terminal__row"><span class="tok-comment">-- 归一化结果</span></div>
-              <div class="terminal__row tok-param" id="termParams"></div>
-              <div class="terminal__row"><span class="tok-comment">-- 代理 / VPN / Tor</span></div>
-              <div class="terminal__row terminal__result" id="termResult"></div>
-            </div>
-            <div class="terminal__caret" id="terminalCaret" aria-hidden="true">█</div>
-          </div>
+    <section class="shell hero" id="top" aria-labelledby="hero-title">
+      <div class="hero__copy">
+        <p class="eyebrow">网络工具 / Node.js 18+</p>
+        <h1 id="hero-title">查到公网 IP，<br><em>也知道来自哪家。</em></h1>
+        <p class="lede">查询本机公网 IP 或指定 IPv4 / IPv6。请求失败会尝试下一个兼容服务商，未提供的字段始终保留为未知。</p>
+        <div class="actions">
+          <a class="primary" href="#install">安装 npm 包</a>
+          <a class="secondary" href="#demo">查看静态示例 ↓</a>
         </div>
       </div>
-      <div class="hero__scroll-hint" aria-hidden="true">
-        <span>向下滚动</span>
-        <span class="hero__scroll-line"></span>
+      <figure class="trace" aria-labelledby="trace-title">
+        <div class="trace__header"><figcaption id="trace-title">查询路径</figcaption><span>self · ip</span></div>
+        <ol class="trace__steps">
+          <li><span class="trace__index">01</span><div><b>确定查询模式</b><small>本机公网 IP，或通过校验的指定地址</small></div></li>
+          <li><span class="trace__index">02</span><div><b>逐个尝试兼容来源</b><small>超时或返回无效 IP → 切到下一家</small></div></li>
+          <li><span class="trace__index">03</span><div><b>返回首个有效结果</b><small>结果附服务商标识，不拼接不同来源</small></div></li>
+        </ol>
+      </figure>
+    </section>
+    <div class="shell">
+      <dl class="facts">
+        <div><dt>8</dt><dd>内置适配器</dd></div>
+        <div><dt>2</dt><dd>独立轮转游标</dd></div>
+        <div><dt>8 s</dt><dd>单个请求默认超时</dd></div>
+        <div><dt>ESM</dt><dd>自带类型声明</dd></div>
+      </dl>
+    </div>
+    <section class="shell section" id="why" aria-labelledby="why-title">
+      <div class="section__header">
+        <p class="eyebrow">01 / 工作方式</p>
+        <h2 id="why-title">统一接口，也说清边界。</h2>
+      </div>
+      <div class="principles">
+        <article><h3>先校验，再发送</h3><p>无效地址直接返回 TypeError，不访问任何服务商。</p></article>
+        <article><h3>失败才切换，不拼数据</h3><p>返回的 IP 有效但缺国家代码，仍可使用。请求、解析失败或 IP 无效才换源。</p></article>
+        <article><h3>未知不等于否</h3><p>风险标记缺失不代表安全。地理位置只是估计，代理、VPN、Tor 标记也只是服务商的判断。</p></article>
       </div>
     </section>
-
-    <script type="application/json" id="terminalSteps">
-    [
-      {
-        "code": "const self = await lookup.lookupSelf();",
-        "sql": "provider: \"ipify\"",
-        "params": "{ ip: \"203.0.113.7\" }",
-        "result": "代理 / VPN / Tor：未知（服务商未提供）"
-      },
-      {
-        "code": "const info = await lookup.lookupIp(ipFromUser);",
-        "sql": "provider: \"ipapi-is\"",
-        "params": "{ ip: \"198.51.100.12\", countryCode: \"US\", isProxy: false }",
-        "result": "代理：否 · VPN、Tor：未知（服务商未提供）"
-      },
-      {
-        "code": "const info = await lookup.lookupIp(ipFromUser);",
-        "sql": "provider: \"geojs\"",
-        "params": "{ ip: \"192.0.2.10\", countryCode: \"DE\" }",
-        "result": "代理 / VPN / Tor：未知（服务商未提供）"
-      }
-    ]
-    </script>
-
-    <!-- ── 事实带：真实数字 ───────────────────────────────── -->
-    <section class="facts" aria-label="IP Lookup 关键事实">
-      <div class="facts__inner">
-        <div class="fact">
-          <span class="fact__value" data-count="8">0</span>
-          <span class="fact__label">内置服务商</span>
+    <section class="shell section demo" id="demo" aria-labelledby="demo-title">
+      <div class="section__header">
+        <p class="eyebrow">02 / 静态示例</p>
+        <h2 id="demo-title">先看懂结果，再接入。</h2>
+        <p>下面的文档专用 IP 只用来展示返回结构。页面不查询你的 IP，也不访问任何公开查询源。</p>
+      </div>
+      <div class="sample">
+        <div class="sample__tabs" data-sample-controls hidden aria-label="选择示例">
+          <button type="button" data-sample="0" aria-pressed="true">本机公网 IP</button>
+          <button type="button" data-sample="1" aria-pressed="false">指定 IP</button>
+          <button type="button" data-sample="2" aria-pressed="false">无效输入</button>
         </div>
-        <div class="fact">
-          <span class="fact__value fact__value--mono">16</span>
-          <span class="fact__label">归一化字段</span>
+        <div class="sample__grid">
+          <div><p class="eyebrow">调用</p><pre><code id="sample-call">const result = await lookup.lookupSelf()</code></pre></div>
+          <div><p class="eyebrow">返回字段（摘录）</p><pre><code id="sample-output">{
+  "ip": "203.0.113.7",
+  "provider": "ipify"
+}</code></pre></div>
         </div>
-        <div class="fact">
-          <span class="fact__value fact__value--mono">≥18</span>
-          <span class="fact__label">Node 版本要求</span>
-        </div>
-        <div class="fact">
-          <span class="fact__value fact__value--mono">98%</span>
-          <span class="fact__label">语句覆盖率</span>
+        <div class="sample__footer">
+          <span class="source">来源 <code id="sample-source">ipify</code></span>
+          <span id="sample-note" role="status">代理、VPN、Tor：服务商未提供，均为未知。</span>
         </div>
       </div>
+      <script type="application/json" id="sample-data">[{"code":"const result = await lookup.lookupSelf()","provider":"ipify","output":"{\n  \"ip\": \"203.0.113.7\",\n  \"provider\": \"ipify\"\n}","message":"代理、VPN、Tor：服务商未提供，均为未知。"},{"code":"const result = await lookup.lookupIp('198.51.100.12')","provider":"ipapi-is","output":"{\n  \"ip\": \"198.51.100.12\",\n  \"provider\": \"ipapi-is\",\n  \"countryCode\": \"US\",\n  \"isProxy\": false\n}","message":"代理：服务商返回否。VPN、Tor：未知。"},{"code":"await lookup.lookupIp('not-an-ip')","provider":"未访问服务商","output":"TypeError","message":"输入不合法，请求在访问服务商前停止。"}]</script>
     </section>
-
-    <!-- ── 为什么：三个主张 ───────────────────────────────── -->
-    <section class="why section" id="why">
-      <div class="section__head">
-        <p class="eyebrow">为什么是 ip-lookup</p>
-        <h2 class="section__title">公共 IP 源很多，麻烦也很多。</h2>
-        <p class="section__sub">每家格式不同、字段缺失、说挂就挂。ip-lookup 把这一切收敛成一个 Promise。</p>
+    <section class="shell section" id="providers" aria-labelledby="providers-title">
+      <div class="section__header">
+        <p class="eyebrow">03 / 兼容范围</p>
+        <h2 id="providers-title">哪些服务商支持你的查询？</h2>
+        <p>下表是包内适配器能力，不是服务商在线探测。可用性和可选字段随服务商而异。</p>
       </div>
-      <div class="why__grid">
-        <article class="card reveal">
-          <div class="card__icon" aria-hidden="true">→</div>
-          <h3 class="card__title">统一结果</h3>
-          <p class="card__body">无论哪个服务商命中，返回的都是同一个 <code>IpLookupResult</code>。字段用归一化工具兜底——数字当字符串来、字符串当数字来，都能安全转换。</p>
-          <pre class="card__code"><code><span class="tok-var">const</span> info = <span class="tok-var">await</span> lookup.lookupIp(<span class="tok-str">ipFromUser</span>);
-<span class="tok-comment">// { ip, country, isp, asn, latitude, … }</span></code></pre>
-        </article>
-        <article class="card reveal">
-          <div class="card__icon" aria-hidden="true">↻</div>
-          <h3 class="card__title">自动轮转</h3>
-          <p class="card__body">网络错误、超时、解析失败——任一源失败自动落到下一个兼容源。成功之后游标前进，下次从不同服务商开始，天然分摊负载。</p>
-          <pre class="card__code"><code><span class="tok-comment">// ip.sb 挂了 → ipwhois → freeipapi …</span>
-<span class="tok-var">const</span> self = <span class="tok-var">await</span> lookup.lookupSelf();</code></pre>
-        </article>
-        <article class="card reveal">
-          <div class="card__icon" aria-hidden="true">!</div>
-          <h3 class="card__title">安全标记</h3>
-          <p class="card__body">仅在服务商明确提供时返回代理、VPN 或 Tor 标记。缺少字段表示未知，不能当成“否”。</p>
-          <pre class="card__code"><code><span class="tok-var">if</span> (info.isProxy === true) {
-  <span class="tok-comment">// 风控逻辑从这里开始</span>
-}</code></pre>
-        </article>
+      <div class="table-box" tabindex="0" role="region" aria-labelledby="providers-title">
+        <table>
+          <thead><tr><th scope="col">服务商</th><th scope="col">本机</th><th scope="col">指定</th><th scope="col">响应</th></tr></thead>
+          <tbody><tr><th scope="row">ip.sb</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">ipwhois</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">freeipapi</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">DB-IP</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">GeoJS</th><td>不支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">ipapi.is</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">ipify</th><td>支持</td><td>不支持</td><td>JSON</td></tr>
+<tr><th scope="row">Cloudflare Trace</th><td>支持</td><td>不支持</td><td>文本</td></tr></tbody>
+        </table>
       </div>
+      <details id="custom" class="detail"><summary>接入自定义服务商</summary>
+        <p>实现 IpLookupProvider 接口，声明名称、模式、响应格式、URL 构造和解析方法。传入 providers 会替换内置列表。</p>
+        <a href="https://github.com/chaeco/ip-lookup/blob/main/README.zh-CN.md#自定义服务商">查看适配器示例 ↗</a>
+      </details>
+      <details class="detail"><summary>哪些数据会发出？</summary>
+        <p>实际调用包会把指定地址发送给所尝试的服务商。查询本机时，对方能看到请求的公网出口 IP。非必要不要记录原始响应。</p>
+      </details>
     </section>
-
-    <!-- ── 服务商一览 ─────────────────────────────────────── -->
-    <section class="arch section" id="providers">
-      <div class="section__head">
-        <p class="eyebrow">内置服务商</p>
-        <h2 class="section__title">八个源，按需轮转。</h2>
-        <p class="section__sub">每个服务商声明自己的能力：能否查本机 IP、能否查指定 IP、响应是 JSON 还是文本。插件只调用兼容的源。</p>
+    <section class="shell section install" id="install" aria-labelledby="install-title">
+      <div class="section__header">
+        <p class="eyebrow">04 / 接入</p>
+        <h2 id="install-title">接入自己的 Node.js 服务。</h2>
+        <p>支持 Node.js 18+，通过 ESM 导入，自带 TypeScript 类型。运行时依赖 Axios。</p>
       </div>
+      <div class="install__blocks">
+        <div class="copy-box"><pre><code id="install-command">npm install @chaeco/ip-lookup</code></pre><button type="button" data-copy="install-command" hidden>复制</button></div>
+        <div class="copy-box"><pre><code id="integration-example">import { createIpLookupPlugin } from '@chaeco/ip-lookup'
 
-      <div class="arch__figure reveal">
-        <h3 class="arch__fig-title">Provider 能力矩阵 <span class="arch__tag">8 built-in</span></h3>
-        <div class="arch__matrix">
-          <div class="matrix__row matrix__row--head">
-            <span class="matrix__cell">Provider</span>
-            <span class="matrix__cell">Self</span>
-            <span class="matrix__cell">IP</span>
-            <span class="matrix__cell">Type</span>
-          </div>
-          <div class="matrix__row"><span class="matrix__cell">ip.sb</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">ipwhois</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">freeipapi</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">DB-IP</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">GeoJS</span><span class="matrix__cell matrix__no">—</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">ipapi.is</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">ipify</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__no">—</span><span class="matrix__cell">json</span></div>
-          <div class="matrix__row"><span class="matrix__cell">Cloudflare Trace</span><span class="matrix__cell matrix__ok">✓</span><span class="matrix__cell matrix__no">—</span><span class="matrix__cell">text</span></div>
-        </div>
+const lookup = createIpLookupPlugin({ timeout: 3000 })
+const info = await lookup.lookupIp('8.8.8.8')
+
+console.log(info.ip, info.provider)
+console.log(info.isProxy ?? 'unknown')</code></pre><button type="button" data-copy="integration-example" hidden>复制</button></div>
       </div>
-    </section>
-
-    <!-- ── 用法演示：交互 Tab ─────────────────────────────── -->
-    <section class="demo section" id="demo">
-      <div class="section__head">
-        <p class="eyebrow">用法</p>
-        <h2 class="section__title">两行代码，一个 Promise。</h2>
-        <p class="section__sub">查本机、查指定 IP、处理全部失败——覆盖三个核心场景。</p>
-      </div>
-
-      <div class="demo__tabs" role="tablist" aria-label="用法示例">
-        <button class="demo__tab is-active" role="tab" aria-selected="true" aria-controls="tab-self" data-tab="self">查本机</button>
-        <button class="demo__tab" role="tab" aria-selected="false" aria-controls="tab-ip" data-tab="ip">查指定 IP</button>
-        <button class="demo__tab" role="tab" aria-selected="false" aria-controls="tab-err" data-tab="err">错误处理</button>
-      </div>
-
-      <div class="demo__panel is-active" id="tab-self" role="tabpanel" data-panel="self">
-        <pre class="demo__code"><code><span class="tok-var">import</span> { createIpLookupPlugin } from <span class="tok-str">'@chaeco/ip-lookup'</span>;
-
-<span class="tok-var">const</span> lookup = createIpLookupPlugin();
-
-<span class="tok-comment">// 查询当前公网 IP 信息</span>
-<span class="tok-var">const</span> self = <span class="tok-var">await</span> lookup.lookupSelf();
-console.log(self.ip, self.country ?? '未知', self.isp ?? '未知');
-<span class="tok-comment">// 文档保留地址示例：203.0.113.7，归属地和运营商均未知。</span></code></pre>
-      </div>
-
-      <div class="demo__panel" id="tab-ip" role="tabpanel" data-panel="ip">
-        <pre class="demo__code"><code><span class="tok-comment">// 查询指定 IP，ipFromUser 是你自己的输入</span>
-<span class="tok-var">const</span> info = <span class="tok-var">await</span> lookup.lookupIp(<span class="tok-str">ipFromUser</span>);
-
-console.log(info.countryCode, info.asn);
-<span class="tok-comment">// 字段为 undefined 时，服务商未提供；请显示为“未知”</span>
-
-<span class="tok-comment">// 代理 / VPN / Tor 标记</span>
-<span class="tok-var">if</span> (info.isProxy === true || info.isTor === true) {
-  <span class="tok-comment">// 仅作为风险提示，不等同于确认异常流量</span>
-}</code></pre>
-      </div>
-
-      <div class="demo__panel" id="tab-err" role="tabpanel" data-panel="err">
-        <pre class="demo__code"><code><span class="tok-var">import</span> { IpLookupError, createIpLookupPlugin } from <span class="tok-str">'@chaeco/ip-lookup'</span>;
-
-<span class="tok-var">try</span> {
-  <span class="tok-var">const</span> result = <span class="tok-var">await</span> lookup.lookupSelf();
-} <span class="tok-var">catch</span> (error) {
-  <span class="tok-var">if</span> (error <span class="tok-var">instanceof</span> IpLookupError) {
-    <span class="tok-comment">// 每个源失败的原因都保留</span>
-    console.error(<span class="tok-str">'All providers failed:'</span>, error.reasons);
-  }
-}</code></pre>
-      </div>
-    </section>
-
-    <!-- ── 自定义 Provider ────────────────────────────────── -->
-    <section class="custom section" id="custom">
-      <div class="section__head">
-        <p class="eyebrow">扩展</p>
-        <h2 class="section__title">内置源不够？写一个 Provider 即可。</h2>
-        <p class="section__sub">实现 5 个字段的接口，你的数据源就和内置源一样参与轮转。</p>
-      </div>
-
-      <pre class="custom__code reveal"><code><span class="tok-var">import</span> { createIpLookupPlugin } from <span class="tok-str">'@chaeco/ip-lookup'</span>;
-<span class="tok-var">import</span> <span class="tok-var">type</span> { IpLookupProvider } from <span class="tok-str">'@chaeco/ip-lookup'</span>;
-
-<span class="tok-var">const</span> myProvider: IpLookupProvider = {
-  name: <span class="tok-str">'my-provider'</span>,
-  modes: [<span class="tok-str">'self'</span>, <span class="tok-str">'ip'</span>],        <span class="tok-comment">// 支持的能力</span>
-  responseType: <span class="tok-str">'json'</span>,           <span class="tok-comment">// json | text</span>
-  buildUrl: (ctx) => <span class="tok-tpl">`https://api.example.com/${ctx.ip ?? ''}`</span>,
-  parse: (raw) =&gt; {               <span class="tok-comment">// 归一化到统一结果</span>
-    <span class="tok-var">const</span> data = raw <span class="tok-var">as</span> Record&lt;string, unknown&gt;;
-    <span class="tok-var">return</span> { ip: String(data.ip ?? <span class="tok-str">''</span>), country: String(data.country ?? <span class="tok-str">''</span>), provider: <span class="tok-str">'my-provider'</span>, raw };
-  },
-};
-
-<span class="tok-var">const</span> lookup = createIpLookupPlugin({ providers: [myProvider] });</code></pre>
-    </section>
-
-    <!-- ── 安装 / CTA ─────────────────────────────────────── -->
-    <section class="cta section" id="install">
-      <div class="cta__box">
-        <p class="eyebrow">开始使用</p>
-        <h2 class="cta__title">八个公共源，一次安装。</h2>
-        <pre class="cta__cmd"><code>$ npm install @chaeco/ip-lookup</code><span class="cta__cursor" aria-hidden="true"></span></pre>
-        <p class="cta__note">v0.1.4 · Node.js ≥ 18 · ESM · <a href="https://github.com/chaeco/ip-lookup/blob/main/CHANGELOG.md">版本记录</a></p>
-        <div class="cta__actions">
-          <a class="btn btn--solid" href="https://github.com/chaeco/ip-lookup" target="_blank" rel="noopener">GitHub →</a>
-          <a class="btn btn--ghost" href="https://github.com/chaeco/ip-lookup#readme" target="_blank" rel="noopener">阅读文档</a>
-        </div>
-      </div>
+      <div class="external"><a href="https://github.com/chaeco/ip-lookup/blob/main/README.zh-CN.md">查看 API 参考 ↗</a><a href="https://www.npmjs.com/package/@chaeco/ip-lookup">npm ↗</a></div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="footer__inner">
-      <span class="brand"><span class="brand__mark" aria-hidden="true">&gt;_</span> ip-lookup</span>
-      <p>8 个内置公共源 · 自动轮转 · 归一化结果</p>
-      <p class="footer__meta">MIT License · 全 TypeScript 类型安全</p>
-    </div>
+  <footer class="shell footer">
+    <span>Chaeco / ip-lookup</span>
+    <a href="https://github.com/chaeco/ip-lookup">GitHub ↗</a>
+    <a href="https://github.com/chaeco/ip-lookup/blob/main/LICENSE">MIT</a>
   </footer>
-
-  <script src="app.js"></script>
 </body>
 </html>
