@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { describe, it, expect, vi } from 'vitest'
 import { IpLookupPlugin } from '../index'
-import type { IpLookupProvider } from '../types'
+import type { IpLookupProvider, IpLookupResult } from '../types'
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios')
@@ -223,5 +223,43 @@ describe('IpLookupPlugin', () => {
   it('reports unknown error values in reason', async () => {
     const plugin = new IpLookupPlugin({ providers: [mockUnknownErrorProvider] })
     await expect(plugin.lookupSelf()).rejects.toThrow('所有 IP 查询源均失败')
+  })
+
+  it('applies supplement to a successful result after provider parsing', async () => {
+    const supplement = {
+      enrich: vi.fn((result: IpLookupResult): IpLookupResult => ({ ...result, asn: '15169' })),
+    }
+    const plugin = new IpLookupPlugin({ providers: [mockProvider], supplement })
+    const result = await plugin.lookupIp('8.8.8.8')
+    expect(result).toMatchObject({ ip: '8.8.8.8', provider: 'mock-success', asn: '15169' })
+    expect(supplement.enrich).toHaveBeenCalledTimes(1)
+    expect(supplement.enrich).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: '8.8.8.8', country: 'Mock Country' })
+    )
+  })
+
+  it('does not call supplement when no provider succeeds', async () => {
+    const supplement = {
+      enrich: vi.fn((result: IpLookupResult): IpLookupResult => result),
+    }
+    const plugin = new IpLookupPlugin({ providers: [mockFailingProvider], supplement })
+    await expect(plugin.lookupSelf()).rejects.toThrow('所有 IP 查询源均失败')
+    expect(supplement.enrich).not.toHaveBeenCalled()
+  })
+
+  it('propagates supplement errors without failing over to another provider', async () => {
+    const buildUrl = vi.fn(() => '/mock-url')
+    const secondProvider = { ...mockProvider, name: 'second', buildUrl }
+    const supplement = {
+      enrich: () => {
+        throw new Error('补充数据读取失败')
+      },
+    }
+    const plugin = new IpLookupPlugin({
+      providers: [mockProvider, secondProvider],
+      supplement,
+    })
+    await expect(plugin.lookupIp('8.8.8.8')).rejects.toThrow('补充数据读取失败')
+    expect(buildUrl).not.toHaveBeenCalled()
   })
 })

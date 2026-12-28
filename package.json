@@ -1,7 +1,7 @@
 {
   "name": "@chaeco/ip-lookup",
-  "version": "0.1.4",
-  "description": "A unified IP lookup plugin with rotating public providers and normalized results",
+  "version": "0.2.0",
+  "description": "A unified IP lookup plugin with rotating public providers, optional offline enrichment, and normalized results",
   "keywords": [
     "ip",
     "geoip",
@@ -28,7 +28,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./iplocate": {
+      "types": "./dist/iplocate.d.ts",
+      "import": "./dist/iplocate.js"
+    },
+    "./iplocate/update": {
+      "types": "./dist/iplocate-update.d.ts",
+      "import": "./dist/iplocate-update.js"
     }
+  },
+  "bin": {
+    "ip-lookup-update-iplocate": "./dist/iplocate-update-cli.js"
   },
   "publishConfig": {
     "access": "public",
@@ -59,7 +70,8 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "axios": "^1.13.2"
+    "axios": "^1.13.2",
+    "mmdb-lib": "^3.0.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

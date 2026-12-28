@@ -60,6 +60,12 @@ export interface IpLookupProvider {
   parse: (raw: unknown, context: IpLookupContext) => IpLookupResult
 }
 
+/** 查询结果补充器 */
+export interface IpLookupSupplement {
+  /** 在服务商返回有效 IP 后补齐缺失字段，不覆盖已有值 */
+  enrich: (result: IpLookupResult) => IpLookupResult | Promise<IpLookupResult>
+}
+
 /** 查询插件配置 */
 export interface IpLookupOptions {
   /** 请求超时时间，单位毫秒 */
@@ -68,4 +74,6 @@ export interface IpLookupOptions {
   startIndex?: number
   /** 自定义 Provider 列表 */
   providers?: readonly IpLookupProvider[]
+  /** 查询成功后的可选补充器，只补齐缺失字段 */
+  supplement?: IpLookupSupplement
 }

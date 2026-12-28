@@ -1,48 +1,6 @@
 import { isIP } from 'node:net';
 import axios, { AxiosError } from 'axios';
-
-/** 判断是否为对象字典 */
-const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
-/** 转换为字符串 */
-const toStringValue = (value) => {
-    if (typeof value === 'string' && value.length > 0) {
-        return value;
-    }
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return value.toString();
-    }
-    return undefined;
-};
-/** 转换为数字 */
-const toNumberValue = (value) => {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return value;
-    }
-    if (typeof value === 'string' && value.length > 0) {
-        const numberValue = Number(value);
-        return Number.isFinite(numberValue) ? numberValue : undefined;
-    }
-    return undefined;
-};
-/** 转换为布尔值 */
-const toBooleanValue = (value) => {
-    if (typeof value === 'boolean') {
-        return value;
-    }
-    return undefined;
-};
-/** 读取嵌套对象 */
-const getRecord = (record, key) => {
-    const value = record[key];
-    return isRecord(value) ? value : undefined;
-};
-/** 标准化 ASN */
-const normalizeAsn = (value) => {
-    const asn = toStringValue(value);
-    return asn?.replace(/^AS/i, '');
-};
-/** 创建统一返回值 */
-const createResult = (result) => result;
+import { c as createResult, t as toStringValue, a as toNumberValue, n as normalizeAsn, b as toBooleanValue, g as getRecord, i as isRecord } from './normalize-BkBjtC5I.js';
 
 /** 解析 ip.sb 返回值 */
 const parseIpSb = (raw) => {
@@ -180,6 +138,97 @@ const parseIpApiIs = (raw) => {
         raw,
     });
 };
+/** 解析 country.is 返回值 */
+const parseCountryIs = (raw) => {
+    const data = isRecord(raw) ? raw : {};
+    const location = getRecord(data, 'location');
+    const asn = getRecord(data, 'asn');
+    return createResult({
+        ip: toStringValue(data.ip) ?? '',
+        countryCode: toStringValue(data.country),
+        region: toStringValue(data.subdivision),
+        city: toStringValue(data.city),
+        organization: toStringValue(asn?.organization),
+        asn: normalizeAsn(asn?.number),
+        latitude: toNumberValue(location?.latitude),
+        longitude: toNumberValue(location?.longitude),
+        timezone: toStringValue(location?.time_zone),
+        provider: 'country-is',
+        raw,
+    });
+};
+/** 解析 ipwho.is 返回值 */
+const parseIpWhoIs = (raw) => {
+    const data = isRecord(raw) ? raw : {};
+    if (data.success === false) {
+        throw new Error(toStringValue(data.message) ?? 'IP 查询失败');
+    }
+    const connection = getRecord(data, 'connection');
+    const timezone = getRecord(data, 'timezone');
+    return createResult({
+        ip: toStringValue(data.ip) ?? '',
+        country: toStringValue(data.country),
+        countryCode: toStringValue(data.country_code),
+        region: toStringValue(data.region),
+        city: toStringValue(data.city),
+        isp: toStringValue(connection?.isp),
+        organization: toStringValue(connection?.org),
+        asn: normalizeAsn(connection?.asn),
+        latitude: toNumberValue(data.latitude),
+        longitude: toNumberValue(data.longitude),
+        timezone: toStringValue(timezone?.id),
+        provider: 'ipwho-is',
+        raw,
+    });
+};
+/** 解析 ipquery.io 返回值 */
+const parseIpQuery = (raw) => {
+    const data = isRecord(raw) ? raw : {};
+    const isp = getRecord(data, 'isp');
+    const location = getRecord(data, 'location');
+    const risk = getRecord(data, 'risk');
+    const countryCode = toStringValue(location?.country_code);
+    const organization = toStringValue(isp?.org);
+    const ispName = toStringValue(isp?.isp);
+    if (!countryCode && !organization && !ispName) {
+        throw new Error('响应缺少位置或网络信息');
+    }
+    return createResult({
+        ip: toStringValue(data.ip) ?? '',
+        country: toStringValue(location?.country),
+        countryCode,
+        region: toStringValue(location?.state),
+        city: toStringValue(location?.city),
+        isp: ispName,
+        organization,
+        asn: normalizeAsn(isp?.asn),
+        latitude: toNumberValue(location?.latitude),
+        longitude: toNumberValue(location?.longitude),
+        timezone: toStringValue(location?.timezone),
+        isProxy: toBooleanValue(risk?.is_proxy),
+        isVpn: toBooleanValue(risk?.is_vpn),
+        isTor: toBooleanValue(risk?.is_tor),
+        provider: 'ipquery',
+        raw,
+    });
+};
+/** 解析 ident.me 返回值 */
+const parseIdentMe = (raw) => {
+    const data = isRecord(raw) ? raw : {};
+    return createResult({
+        ip: toStringValue(data.ip) ?? '',
+        country: toStringValue(data.country),
+        countryCode: toStringValue(data.cc),
+        city: toStringValue(data.city),
+        organization: toStringValue(data.aso),
+        asn: normalizeAsn(data.asn),
+        latitude: toNumberValue(data.latitude),
+        longitude: toNumberValue(data.longitude),
+        timezone: toStringValue(data.tz),
+        provider: 'ident-me',
+        raw,
+    });
+};
 /** 默认 IP 查询 Provider 列表 */
 const defaultProviders = [
     {
@@ -238,6 +287,36 @@ const defaultProviders = [
         buildUrl: () => 'https://1.1.1.1/cdn-cgi/trace',
         parse: parseCloudflareTrace,
     },
+    {
+        name: 'country-is',
+        modes: ['self', 'ip'],
+        responseType: 'json',
+        buildUrl: (context) => context.ip
+            ? `https://api.country.is/${context.ip}?fields=city,continent,subdivision,postal,location,asn`
+            : 'https://api.country.is/?fields=city,continent,subdivision,postal,location,asn',
+        parse: parseCountryIs,
+    },
+    {
+        name: 'ipwho-is',
+        modes: ['self', 'ip'],
+        responseType: 'json',
+        buildUrl: (context) => context.ip ? `https://ipwho.is/${context.ip}` : 'https://ipwho.is/',
+        parse: parseIpWhoIs,
+    },
+    {
+        name: 'ipquery',
+        modes: ['self', 'ip'],
+        responseType: 'json',
+        buildUrl: (context) => context.ip ? `https://api.ipquery.io/${context.ip}` : 'https://api.ipquery.io/?format=json',
+        parse: parseIpQuery,
+    },
+    {
+        name: 'ident-me',
+        modes: ['self'],
+        responseType: 'json',
+        buildUrl: () => 'https://ident.me/json',
+        parse: parseIdentMe,
+    },
 ];
 
 /** IP 查询错误 */
@@ -258,8 +337,11 @@ class IpLookupPlugin {
     providers;
     /** 查询模式各自持有其兼容服务商列表的下一次下标。 */
     cursors;
+    /** 可选的结果补充器 */
+    supplement;
     constructor(options = {}) {
         this.providers = [...(options.providers ?? defaultProviders)];
+        this.supplement = options.supplement;
         const startIndex = options.startIndex ?? 0;
         const cursor = Number.isSafeInteger(startIndex) ? startIndex : 0;
         this.cursors = { self: cursor, ip: cursor };
@@ -293,6 +375,7 @@ class IpLookupPlugin {
         if (count === 0)
             throw new IpLookupError(['没有支持当前查询模式的服务商']);
         const start = ((this.cursors[mode] % count) + count) % count;
+        let normalized;
         for (let offset = 0; offset < count; offset++) {
             const index = (start + offset) % count;
             const provider = providers[index];
@@ -303,13 +386,16 @@ class IpLookupPlugin {
                 if (!isIP(resultIp))
                     throw new Error('响应未包含有效的 IP 地址');
                 this.cursors[mode] = (index + 1) % count;
-                return { ...result, ip: resultIp };
+                normalized = { ...result, ip: resultIp };
+                break;
             }
             catch (error) {
                 reasons.push(`${provider.name}: ${this.getErrorMessage(error)}`);
             }
         }
-        throw new IpLookupError(reasons);
+        if (normalized === undefined)
+            throw new IpLookupError(reasons);
+        return this.supplement ? await this.supplement.enrich(normalized) : normalized;
     }
     /** 请求单个 Provider */
     async fetchProvider(provider, ip) {

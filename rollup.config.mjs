@@ -3,16 +3,22 @@ import { nodeResolve } from '@rollup/plugin-node-resolve'
 import commonjs from '@rollup/plugin-commonjs'
 import dts from 'rollup-plugin-dts'
 
-// axios is a runtime dependency resolved from the consumer's node_modules.
-const external = ['axios', /^node:/]
+// axios 与 mmdb-lib 是运行时依赖，由使用方 node_modules 解析。
+const external = ['axios', 'mmdb-lib', /^node:/]
 
 const config = [
-  // ESM bundle — single file
+  // ESM bundle — 主入口、iplocate 补充与更新入口、CLI
   {
-    input: 'src/index.ts',
+    input: {
+      index: 'src/index.ts',
+      iplocate: 'src/iplocate.ts',
+      'iplocate-update': 'src/iplocate-update.ts',
+      'iplocate-update-cli': 'src/iplocate-update-cli.ts',
+    },
     output: {
-      file: 'dist/index.js',
+      dir: 'dist',
       format: 'es',
+      entryFileNames: '[name].js',
       sourcemap: true,
     },
     plugins: [
@@ -22,10 +28,18 @@ const config = [
     ],
     external,
   },
-  // Type declarations — single bundled .d.ts
+  // Type declarations — 按公开入口输出 .d.ts
   {
-    input: 'src/index.ts',
-    output: { file: 'dist/index.d.ts', format: 'es' },
+    input: {
+      index: 'src/index.ts',
+      iplocate: 'src/iplocate.ts',
+      'iplocate-update': 'src/iplocate-update.ts',
+    },
+    output: {
+      dir: 'dist',
+      format: 'es',
+      entryFileNames: '[name].d.ts',
+    },
     plugins: [dts({ tsconfig: './tsconfig.build.json', respectExternal: true })],
     external,
   },

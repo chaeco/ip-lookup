@@ -24,6 +24,11 @@ try {
   for (const file of [
     'dist/index.js',
     'dist/index.d.ts',
+    'dist/iplocate.js',
+    'dist/iplocate.d.ts',
+    'dist/iplocate-update.js',
+    'dist/iplocate-update.d.ts',
+    'dist/iplocate-update-cli.js',
     'CHANGELOG.md',
     'README.md',
     'README.zh-CN.md',
@@ -38,6 +43,11 @@ try {
     consumer,
     `import assert from 'node:assert/strict'
 import { createIpLookupPlugin } from '@chaeco/ip-lookup'
+import { iplocateSupplement } from '@chaeco/ip-lookup/iplocate'
+import { updateIplocateDatabases } from '@chaeco/ip-lookup/iplocate/update'
+assert.equal(typeof iplocateSupplement, 'function')
+assert.equal(typeof updateIplocateDatabases, 'function')
+assert.throws(() => iplocateSupplement({}), /至少需要提供/)
 const lookup = createIpLookupPlugin({ providers: [] })
 await assert.rejects(lookup.lookupIp('invalid'), TypeError)
 await assert.rejects(lookup.lookupSelf(), { name: 'IpLookupError' })`

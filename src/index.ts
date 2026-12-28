@@ -6,5 +6,6 @@ export type {
   IpLookupOptions,
   IpLookupProvider,
   IpLookupResult,
+  IpLookupSupplement,
   ProviderResponseType,
 } from './types'

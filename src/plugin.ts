@@ -3,7 +3,13 @@ import { isIP } from 'node:net'
 import axios, { AxiosError, type AxiosInstance, type AxiosResponse } from 'axios'
 
 import { defaultProviders } from './providers'
-import type { IpLookupMode, IpLookupOptions, IpLookupProvider, IpLookupResult } from './types'
+import type {
+  IpLookupMode,
+  IpLookupOptions,
+  IpLookupProvider,
+  IpLookupResult,
+  IpLookupSupplement,
+} from './types'
 
 /** IP 查询错误 */
 export class IpLookupError extends Error {
@@ -28,8 +34,12 @@ export class IpLookupPlugin {
   /** 查询模式各自持有其兼容服务商列表的下一次下标。 */
   private readonly cursors: Record<IpLookupMode, number>
 
+  /** 可选的结果补充器 */
+  private readonly supplement?: IpLookupSupplement
+
   constructor(options: IpLookupOptions = {}) {
     this.providers = [...(options.providers ?? defaultProviders)]
+    this.supplement = options.supplement
     const startIndex = options.startIndex ?? 0
     const cursor = Number.isSafeInteger(startIndex) ? startIndex : 0
     this.cursors = { self: cursor, ip: cursor }
@@ -67,6 +77,7 @@ export class IpLookupPlugin {
     if (count === 0) throw new IpLookupError(['没有支持当前查询模式的服务商'])
 
     const start = ((this.cursors[mode] % count) + count) % count
+    let normalized: IpLookupResult | undefined
     for (let offset = 0; offset < count; offset++) {
       const index = (start + offset) % count
       const provider = providers[index]
@@ -76,13 +87,15 @@ export class IpLookupPlugin {
         const resultIp = typeof result?.ip === 'string' ? result.ip.trim() : ''
         if (!isIP(resultIp)) throw new Error('响应未包含有效的 IP 地址')
         this.cursors[mode] = (index + 1) % count
-        return { ...result, ip: resultIp }
+        normalized = { ...result, ip: resultIp }
+        break
       } catch (error: unknown) {
         reasons.push(`${provider.name}: ${this.getErrorMessage(error)}`)
       }
     }
 
-    throw new IpLookupError(reasons)
+    if (normalized === undefined) throw new IpLookupError(reasons)
+    return this.supplement ? await this.supplement.enrich(normalized) : normalized
   }
 
   /** 请求单个 Provider */
