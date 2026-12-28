@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="统一的 Node.js 公网 IP 查询接口。八个公共服务商轮转，缺失字段保留未知，文档示例不发送请求。">
+  <meta name="description" content="统一的 Node.js 公网 IP 查询接口。十二个公共服务商轮转，缺失字段保留未知，文档示例不发送请求。">
   <title>IP Lookup · Chaeco</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
@@ -45,13 +45,13 @@
         <ol class="trace__steps">
           <li><span class="trace__index">01</span><div><b>确定查询模式</b><small>本机公网 IP，或通过校验的指定地址</small></div></li>
           <li><span class="trace__index">02</span><div><b>逐个尝试兼容来源</b><small>超时或返回无效 IP → 切到下一家</small></div></li>
-          <li><span class="trace__index">03</span><div><b>返回首个有效结果</b><small>结果附服务商标识，不拼接不同来源</small></div></li>
+          <li><span class="trace__index">03</span><div><b>返回首个有效结果</b><small>结果附服务商标识，可选离线补充缺失字段</small></div></li>
         </ol>
       </figure>
     </section>
     <div class="shell">
       <dl class="facts">
-        <div><dt>8</dt><dd>内置适配器</dd></div>
+        <div><dt>12</dt><dd>内置适配器</dd></div>
         <div><dt>2</dt><dd>独立轮转游标</dd></div>
         <div><dt>8 s</dt><dd>单个请求默认超时</dd></div>
         <div><dt>ESM</dt><dd>自带类型声明</dd></div>
@@ -110,7 +110,11 @@
 <tr><th scope="row">GeoJS</th><td>不支持</td><td>支持</td><td>JSON</td></tr>
 <tr><th scope="row">ipapi.is</th><td>支持</td><td>支持</td><td>JSON</td></tr>
 <tr><th scope="row">ipify</th><td>支持</td><td>不支持</td><td>JSON</td></tr>
-<tr><th scope="row">Cloudflare Trace</th><td>支持</td><td>不支持</td><td>文本</td></tr></tbody>
+<tr><th scope="row">Cloudflare Trace</th><td>支持</td><td>不支持</td><td>文本</td></tr>
+<tr><th scope="row">country.is</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">ipwho.is</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">ipquery.io</th><td>支持</td><td>支持</td><td>JSON</td></tr>
+<tr><th scope="row">ident.me</th><td>支持</td><td>不支持</td><td>JSON</td></tr></tbody>
         </table>
       </div>
       <details id="custom" class="detail"><summary>接入自定义服务商</summary>
@@ -120,12 +124,15 @@
       <details class="detail"><summary>哪些数据会发出？</summary>
         <p>实际调用包会把指定地址发送给所尝试的服务商。查询本机时，对方能看到请求的公网出口 IP。非必要不要记录原始响应。</p>
       </details>
+      <details class="detail"><summary>离线补充缺失字段</summary>
+        <p>可选入口 @chaeco/ip-lookup/iplocate 读取你自行下载的 IPLocate 国家与 ASN MMDB 文件，仅在网络查询成功后补齐缺失字段，不覆盖服务商返回值。数据可用 @chaeco/ip-lookup/iplocate/update 或 npx ip-lookup-update-iplocate --dir ./data 显式更新：ETag 未变化时跳过，变化后校验 MMDB 再原子替换。数据为 CC BY-SA 4.0，使用处需署名并链接到 <a href="https://www.iplocate.io">IPLocate.io</a>。</p>
+      </details>
     </section>
     <section class="shell section install" id="install" aria-labelledby="install-title">
       <div class="section__header">
         <p class="eyebrow">04 / 接入</p>
         <h2 id="install-title">接入自己的 Node.js 服务。</h2>
-        <p>支持 Node.js 18+，通过 ESM 导入，自带 TypeScript 类型。运行时依赖 Axios。</p>
+        <p>支持 Node.js 18+，通过 ESM 导入，自带 TypeScript 类型。运行时依赖 Axios；离线补充入口另用 mmdb-lib。</p>
       </div>
       <div class="install__blocks">
         <div class="copy-box"><pre><code id="install-command">npm install @chaeco/ip-lookup</code></pre><button type="button" data-copy="install-command" hidden>复制</button></div>
@@ -141,7 +148,7 @@ console.log(info.isProxy ?? 'unknown')</code></pre><button type="button" data-co
     </section>
   </main>
   <footer class="shell footer">
-    <span>Chaeco / ip-lookup · <span data-package-version>v0.1.4</span></span>
+    <span>Chaeco / ip-lookup · <span data-package-version>v0.2.0</span></span>
     <a href="https://github.com/chaeco/ip-lookup">GitHub ↗</a>
     <a href="https://github.com/chaeco/ip-lookup/blob/main/LICENSE">MIT</a>
   </footer>

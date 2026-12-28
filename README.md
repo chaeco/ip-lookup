@@ -1,12 +1,12 @@
 # @chaeco/ip-lookup
 
-Look up the current public IP or a specific IPv4/IPv6 address through one Node.js API. Eight public provider adapters share a result type, while each lookup mode keeps its own rotation. Missing facts stay unknown.
+Look up the current public IP or a specific IPv4/IPv6 address through one Node.js API. Twelve public provider adapters share a result type, while each lookup mode keeps its own rotation. An optional IPLocate offline supplement can fill missing country and network fields after a successful lookup. Missing facts stay unknown.
 
 [![npm](https://img.shields.io/npm/v/@chaeco/ip-lookup.svg)](https://www.npmjs.com/package/@chaeco/ip-lookup) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 **[简体中文](./README.zh-CN.md) · [Docs site](https://chaeco.github.io/ip-lookup/en/) · [Changelog](./CHANGELOG.md)**
 
-[Install](#installation) · [Quick start](#quick-start) · [API](#api) · [Built-in providers](#built-in-providers) · [Custom provider](#custom-providers) · [Development](#development)
+[Install](#installation) · [Quick start](#quick-start) · [API](#api) · [Built-in providers](#built-in-providers) · [Offline supplement](#offline-supplement) · [Custom provider](#custom-providers) · [Development](#development)
 
 <details open>
 <summary><strong>Architecture · from lookup to a normalized result</strong></summary>
@@ -25,7 +25,7 @@ flowchart LR
   Next -->|No| Error["IpLookupError with failure reasons"]
 ```
 
-One compatible provider is tried at a time. The first valid result wins; results from different providers are **not** merged. `lookup()` without an argument takes the self path.
+One compatible provider is tried at a time. The first valid result wins; results from different providers are **not** merged. An optional [offline supplement](#offline-supplement) can fill fields that remain missing after the winning provider returns; it never overrides provider values. `lookup()` without an argument takes the self path.
 
 </details>
 
@@ -35,7 +35,7 @@ One compatible provider is tried at a time. The first valid result wins; results
 npm install @chaeco/ip-lookup
 ```
 
-Node.js 18+ · ESM import · TypeScript declarations included · Axios runtime dependency.
+Node.js 18+ · ESM import · TypeScript declarations included · Axios runtime dependency; the optional `./iplocate` entry also uses `mmdb-lib`.
 
 ## Quick start
 
@@ -69,11 +69,12 @@ These calls reach public providers. The [documentation example](https://chaeco.g
 
 Returns an `IpLookupPlugin`. You can also use `new IpLookupPlugin(options?)`.
 
-| Option       | Type                          | Default            | Meaning                                                                           |
-| ------------ | ----------------------------- | ------------------ | --------------------------------------------------------------------------------- |
-| `timeout`    | `number`                      | `8000`             | Milliseconds per provider request, **not** the total time across providers        |
-| `startIndex` | `number`                      | `0`                | Starting cursor within each compatible list; a safe integer wraps within the list |
-| `providers`  | `readonly IpLookupProvider[]` | `defaultProviders` | Replaces the built-ins, in the order supplied                                     |
+| Option       | Type                          | Default            | Meaning                                                                                   |
+| ------------ | ----------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| `timeout`    | `number`                      | `8000`             | Milliseconds per provider request, **not** the total time across providers                |
+| `startIndex` | `number`                      | `0`                | Starting cursor within each compatible list; a safe integer wraps within the list         |
+| `providers`  | `readonly IpLookupProvider[]` | `defaultProviders` | Replaces the built-ins, in the order supplied                                             |
+| `supplement` | `IpLookupSupplement`          | none               | Optional post-lookup enricher; only fills missing fields, never overrides provider values |
 
 ### `plugin.lookupSelf()`
 
@@ -83,7 +84,7 @@ Look up the public IP seen by the remote provider.
 
 Look up the supplied IPv4 or IPv6 address, after trimming and syntax validation. Both methods return `Promise<IpLookupResult>`. `plugin.lookup(ip?)` selects the same paths.
 
-Runtime exports: `IpLookupPlugin`, `IpLookupError`, `createIpLookupPlugin`, `defaultProviders`. Type exports: `IpLookupResult`, `IpLookupProvider`, `IpLookupOptions`, `IpLookupContext`, `IpLookupMode`, `ProviderResponseType`.
+Runtime exports: `IpLookupPlugin`, `IpLookupError`, `createIpLookupPlugin`, `defaultProviders`. Type exports: `IpLookupResult`, `IpLookupProvider`, `IpLookupOptions`, `IpLookupContext`, `IpLookupMode`, `IpLookupSupplement`, `ProviderResponseType`.
 
 </details>
 
@@ -119,7 +120,7 @@ An explicit address is sent to each provider attempted; self lookups expose the 
 ## Built-in Providers
 
 <details>
-<summary><strong>All eight adapters and supported modes</strong></summary>
+<summary><strong>All twelve adapters and supported modes</strong></summary>
 
 | Provider         | Current IP | Specific IP | Response |
 | ---------------- | ---------- | ----------- | -------- |
@@ -131,8 +132,58 @@ An explicit address is sent to each provider attempted; self lookups expose the 
 | ipapi.is         | Yes        | Yes         | JSON     |
 | ipify            | Yes        | No          | JSON     |
 | Cloudflare Trace | Yes        | No          | Text     |
+| country.is       | Yes        | Yes         | JSON     |
+| ipwho.is         | Yes        | Yes         | JSON     |
+| ipquery.io       | Yes        | Yes         | JSON     |
+| ident.me         | Yes        | No          | JSON     |
 
 Coverage, quotas, availability, and optional fields vary by provider. Both modes advance independent cursors only after a success.
+
+</details>
+
+## Offline Supplement
+
+<details>
+<summary><strong>Fill missing country and network fields from local IPLocate databases</strong></summary>
+
+The optional `@chaeco/ip-lookup/iplocate` entry reads user-provided MMDB files from the free [IPLocate.io databases](https://github.com/iplocate/ip-address-databases). The files are not included in this package, and the lookup path never downloads them. The data is updated daily upstream and licensed CC BY-SA 4.0; attribution with a link to [IPLocate.io](https://www.iplocate.io) (for example, "IP address data powered by IPLocate.io") is required where the data is used.
+
+Download the files manually (the repository stores them with Git LFS, so use `media.githubusercontent.com`; `raw.githubusercontent.com` returns only the LFS pointer) or use the [updater](#updating-the-databases) below:
+
+```bash
+curl -L -o ip-to-country.mmdb https://media.githubusercontent.com/media/iplocate/ip-address-databases/main/ip-to-country/ip-to-country.mmdb
+curl -L -o ip-to-asn.mmdb https://media.githubusercontent.com/media/iplocate/ip-address-databases/main/ip-to-asn/ip-to-asn.mmdb
+```
+
+```ts
+import { createIpLookupPlugin } from '@chaeco/ip-lookup'
+import { iplocateSupplement } from '@chaeco/ip-lookup/iplocate'
+
+const lookup = createIpLookupPlugin({
+  supplement: iplocateSupplement({
+    countryPath: './ip-to-country.mmdb',
+    asnPath: './ip-to-asn.mmdb',
+  }),
+})
+```
+
+After a network provider returns a valid IP (including in `lookupSelf()`), the supplement fills only missing `country`, `countryCode`, `asn`, and `organization` fields. It never overrides fields returned by the provider and keeps `provider`, `ip`, and `raw` unchanged. The databases contain no city, region, coordinates, timezone, or proxy/VPN/Tor flags. Pass either path alone if you only need one database; loading or reading a missing or invalid file throws.
+
+### Updating the databases
+
+The query path stays offline; run the optional updater explicitly from a scheduler or deployment script:
+
+```bash
+npx ip-lookup-update-iplocate --dir ./data
+```
+
+```ts
+import { updateIplocateDatabases } from '@chaeco/ip-lookup/iplocate/update'
+
+const results = await updateIplocateDatabases({ directory: './data' })
+```
+
+The updater sends a conditional request using the ETag saved in `ip-to-*.mmdb.etag`. On `304 Not Modified` it leaves the file untouched. Otherwise it downloads to a temporary file, validates the MMDB file with `mmdb-lib`, and atomically renames it over the old file; download or validation failures keep the previous file. Options: `directory` (defaults to the current directory), `country` / `asn` to select databases, `timeout` (default 600000 ms), and `baseUrl` for a mirror. The CLI also accepts `--only country|asn`, `--timeout`, `--base-url`, and `--help`. Restart the process or recreate the plugin after an update so it loads the new files.
 
 </details>
 
@@ -184,6 +235,6 @@ npm run check:package
 npm run check:website
 ```
 
-Provider tests use mocks; Pages loads no public provider. [MIT license](./LICENSE).
+Provider and supplement tests use mocks; Pages loads no public provider. [MIT license](./LICENSE).
 
 </details>

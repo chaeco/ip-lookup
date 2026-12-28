@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A typed Node.js API for public IP lookups. Eight rotating providers, optional fields that stay unknown, and a static documentation example.">
+  <meta name="description" content="A typed Node.js API for public IP lookups. Twelve rotating providers, optional fields that stay unknown, and a static documentation example.">
   <title>IP Lookup · Chaeco</title>
   <link rel="icon" href="../mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
@@ -45,13 +45,13 @@
         <ol class="trace__steps">
           <li><span class="trace__index">01</span><div><b>Select lookup mode</b><small>Current public IP or a validated address</small></div></li>
           <li><span class="trace__index">02</span><div><b>Try compatible sources</b><small>Timeout or bad response → next provider</small></div></li>
-          <li><span class="trace__index">03</span><div><b>Return the first valid result</b><small>Result includes its provider; no field merging</small></div></li>
+          <li><span class="trace__index">03</span><div><b>Return the first valid result</b><small>Result includes its provider; optional offline fill</small></div></li>
         </ol>
       </figure>
     </section>
     <div class="shell">
       <dl class="facts">
-        <div><dt>8</dt><dd>Built-in adapters</dd></div>
+        <div><dt>12</dt><dd>Built-in adapters</dd></div>
         <div><dt>2</dt><dd>Independent lookup cursors</dd></div>
         <div><dt>8 s</dt><dd>Default timeout per request</dd></div>
         <div><dt>ESM</dt><dd>Types included</dd></div>
@@ -110,7 +110,11 @@
 <tr><th scope="row">GeoJS</th><td>No</td><td>Yes</td><td>JSON</td></tr>
 <tr><th scope="row">ipapi.is</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
 <tr><th scope="row">ipify</th><td>Yes</td><td>No</td><td>JSON</td></tr>
-<tr><th scope="row">Cloudflare Trace</th><td>Yes</td><td>No</td><td>Text</td></tr></tbody>
+<tr><th scope="row">Cloudflare Trace</th><td>Yes</td><td>No</td><td>Text</td></tr>
+<tr><th scope="row">country.is</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">ipwho.is</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">ipquery.io</th><td>Yes</td><td>Yes</td><td>JSON</td></tr>
+<tr><th scope="row">ident.me</th><td>Yes</td><td>No</td><td>JSON</td></tr></tbody>
         </table>
       </div>
       <details id="custom" class="detail"><summary>Build a custom adapter</summary>
@@ -120,12 +124,15 @@
       <details class="detail"><summary>What leaves your application?</summary>
         <p>Calling the installed package sends the requested address to attempted providers. A self lookup exposes the caller’s public egress IP to the provider. Keep raw responses out of logs unless you need them.</p>
       </details>
+      <details class="detail"><summary>Fill missing fields offline</summary>
+        <p>The optional @chaeco/ip-lookup/iplocate entry reads user-downloaded IPLocate country and ASN MMDB files. It only fills missing fields after a network lookup succeeds and never overrides provider values. Refresh data explicitly with @chaeco/ip-lookup/iplocate/update or npx ip-lookup-update-iplocate --dir ./data: ETag-unchanged files are skipped, changed files are validated and atomically replaced. The data is CC BY-SA 4.0; attribution linking to <a href="https://www.iplocate.io">IPLocate.io</a> is required where it is used.</p>
+      </details>
     </section>
     <section class="shell section install" id="install" aria-labelledby="install-title">
       <div class="section__header">
         <p class="eyebrow">04 / Integration</p>
         <h2 id="install-title">Add a typed lookup to Node.js.</h2>
-        <p>Node.js 18+ · ESM · TypeScript types included. The package uses Axios at runtime.</p>
+        <p>Node.js 18+ · ESM · TypeScript types included. The package uses Axios at runtime; the offline supplement entry also uses mmdb-lib.</p>
       </div>
       <div class="install__blocks">
         <div class="copy-box"><pre><code id="install-command">npm install @chaeco/ip-lookup</code></pre><button type="button" data-copy="install-command" hidden>Copy</button></div>
@@ -141,7 +148,7 @@ console.log(info.isProxy ?? 'unknown')</code></pre><button type="button" data-co
     </section>
   </main>
   <footer class="shell footer">
-    <span>Chaeco / ip-lookup · <span data-package-version>v0.1.4</span></span>
+    <span>Chaeco / ip-lookup · <span data-package-version>v0.2.0</span></span>
     <a href="https://github.com/chaeco/ip-lookup">GitHub ↗</a>
     <a href="https://github.com/chaeco/ip-lookup/blob/main/LICENSE">MIT</a>
   </footer>
