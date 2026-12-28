@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const root = new URL('../', import.meta.url)
 const read = (file) => readFileSync(new URL(file, root), 'utf8')
@@ -19,6 +20,10 @@ const canonicalNames = [
   'ipapi-is',
   'ipify',
   'cloudflare-trace',
+  'country-is',
+  'ipwho-is',
+  'ipquery',
+  'ident-me',
 ]
 const displayNames = [
   'ip.sb',
@@ -29,6 +34,10 @@ const displayNames = [
   'ipapi.is',
   'ipify',
   'Cloudflare Trace',
+  'country.is',
+  'ipwho.is',
+  'ipquery.io',
+  'ident.me',
 ]
 assert.deepEqual(
   providerNames,
@@ -88,7 +97,7 @@ for (const file of ['README.md', 'README.zh-CN.md']) {
 }
 const js = read('website/app.js')
 assert.doesNotMatch(js, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/)
-execFileSync(process.execPath, ['--check', new URL('website/app.js', root).pathname])
+execFileSync(process.execPath, ['--check', fileURLToPath(new URL('website/app.js', root))])
 console.log(
   'Bilingual Pages assets, provider matrix, static fixtures, and README structure verified'
 )

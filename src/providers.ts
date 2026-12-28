@@ -157,6 +157,101 @@ const parseIpApiIs = (raw: unknown): IpLookupResult => {
   })
 }
 
+/** 解析 country.is 返回值 */
+const parseCountryIs = (raw: unknown): IpLookupResult => {
+  const data = isRecord(raw) ? raw : {}
+  const location = getRecord(data, 'location')
+  const asn = getRecord(data, 'asn')
+  return createResult({
+    ip: toStringValue(data.ip) ?? '',
+    countryCode: toStringValue(data.country),
+    region: toStringValue(data.subdivision),
+    city: toStringValue(data.city),
+    organization: toStringValue(asn?.organization),
+    asn: normalizeAsn(asn?.number),
+    latitude: toNumberValue(location?.latitude),
+    longitude: toNumberValue(location?.longitude),
+    timezone: toStringValue(location?.time_zone),
+    provider: 'country-is',
+    raw,
+  })
+}
+
+/** 解析 ipwho.is 返回值 */
+const parseIpWhoIs = (raw: unknown): IpLookupResult => {
+  const data = isRecord(raw) ? raw : {}
+  if (data.success === false) {
+    throw new Error(toStringValue(data.message) ?? 'IP 查询失败')
+  }
+  const connection = getRecord(data, 'connection')
+  const timezone = getRecord(data, 'timezone')
+  return createResult({
+    ip: toStringValue(data.ip) ?? '',
+    country: toStringValue(data.country),
+    countryCode: toStringValue(data.country_code),
+    region: toStringValue(data.region),
+    city: toStringValue(data.city),
+    isp: toStringValue(connection?.isp),
+    organization: toStringValue(connection?.org),
+    asn: normalizeAsn(connection?.asn),
+    latitude: toNumberValue(data.latitude),
+    longitude: toNumberValue(data.longitude),
+    timezone: toStringValue(timezone?.id),
+    provider: 'ipwho-is',
+    raw,
+  })
+}
+
+/** 解析 ipquery.io 返回值 */
+const parseIpQuery = (raw: unknown): IpLookupResult => {
+  const data = isRecord(raw) ? raw : {}
+  const isp = getRecord(data, 'isp')
+  const location = getRecord(data, 'location')
+  const risk = getRecord(data, 'risk')
+  const countryCode = toStringValue(location?.country_code)
+  const organization = toStringValue(isp?.org)
+  const ispName = toStringValue(isp?.isp)
+  if (!countryCode && !organization && !ispName) {
+    throw new Error('响应缺少位置或网络信息')
+  }
+  return createResult({
+    ip: toStringValue(data.ip) ?? '',
+    country: toStringValue(location?.country),
+    countryCode,
+    region: toStringValue(location?.state),
+    city: toStringValue(location?.city),
+    isp: ispName,
+    organization,
+    asn: normalizeAsn(isp?.asn),
+    latitude: toNumberValue(location?.latitude),
+    longitude: toNumberValue(location?.longitude),
+    timezone: toStringValue(location?.timezone),
+    isProxy: toBooleanValue(risk?.is_proxy),
+    isVpn: toBooleanValue(risk?.is_vpn),
+    isTor: toBooleanValue(risk?.is_tor),
+    provider: 'ipquery',
+    raw,
+  })
+}
+
+/** 解析 ident.me 返回值 */
+const parseIdentMe = (raw: unknown): IpLookupResult => {
+  const data = isRecord(raw) ? raw : {}
+  return createResult({
+    ip: toStringValue(data.ip) ?? '',
+    country: toStringValue(data.country),
+    countryCode: toStringValue(data.cc),
+    city: toStringValue(data.city),
+    organization: toStringValue(data.aso),
+    asn: normalizeAsn(data.asn),
+    latitude: toNumberValue(data.latitude),
+    longitude: toNumberValue(data.longitude),
+    timezone: toStringValue(data.tz),
+    provider: 'ident-me',
+    raw,
+  })
+}
+
 /** 默认 IP 查询 Provider 列表 */
 export const defaultProviders: readonly IpLookupProvider[] = [
   {
@@ -219,5 +314,38 @@ export const defaultProviders: readonly IpLookupProvider[] = [
     responseType: 'text',
     buildUrl: (): string => 'https://1.1.1.1/cdn-cgi/trace',
     parse: parseCloudflareTrace,
+  },
+  {
+    name: 'country-is',
+    modes: ['self', 'ip'],
+    responseType: 'json',
+    buildUrl: (context: IpLookupContext): string =>
+      context.ip
+        ? `https://api.country.is/${context.ip}?fields=city,continent,subdivision,postal,location,asn`
+        : 'https://api.country.is/?fields=city,continent,subdivision,postal,location,asn',
+    parse: parseCountryIs,
+  },
+  {
+    name: 'ipwho-is',
+    modes: ['self', 'ip'],
+    responseType: 'json',
+    buildUrl: (context: IpLookupContext): string =>
+      context.ip ? `https://ipwho.is/${context.ip}` : 'https://ipwho.is/',
+    parse: parseIpWhoIs,
+  },
+  {
+    name: 'ipquery',
+    modes: ['self', 'ip'],
+    responseType: 'json',
+    buildUrl: (context: IpLookupContext): string =>
+      context.ip ? `https://api.ipquery.io/${context.ip}` : 'https://api.ipquery.io/?format=json',
+    parse: parseIpQuery,
+  },
+  {
+    name: 'ident-me',
+    modes: ['self'],
+    responseType: 'json',
+    buildUrl: (): string => 'https://ident.me/json',
+    parse: parseIdentMe,
   },
 ]

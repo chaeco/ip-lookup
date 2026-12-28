@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { defaultProviders } from '../providers'
 
 describe('defaultProviders', () => {
-  it('has 8 providers', () => {
-    expect(defaultProviders.length).toBe(8)
+  it('has 12 providers', () => {
+    expect(defaultProviders.length).toBe(12)
   })
 
   it('each provider has required fields', () => {
@@ -64,6 +64,34 @@ describe('defaultProviders', () => {
     it('cloudflare-trace builds URL', () => {
       const p = defaultProviders.find((x) => x.name === 'cloudflare-trace')!
       expect(p.buildUrl({})).toBe('https://1.1.1.1/cdn-cgi/trace')
+    })
+
+    it('country-is builds self and ip URLs with extra fields', () => {
+      const p = defaultProviders.find((x) => x.name === 'country-is')!
+      expect(p.buildUrl({})).toBe(
+        'https://api.country.is/?fields=city,continent,subdivision,postal,location,asn'
+      )
+      expect(p.buildUrl({ ip: '1.2.3.4' })).toBe(
+        'https://api.country.is/1.2.3.4?fields=city,continent,subdivision,postal,location,asn'
+      )
+    })
+
+    it('ipwho-is builds self and ip URLs', () => {
+      const p = defaultProviders.find((x) => x.name === 'ipwho-is')!
+      expect(p.buildUrl({})).toBe('https://ipwho.is/')
+      expect(p.buildUrl({ ip: '1.2.3.4' })).toBe('https://ipwho.is/1.2.3.4')
+    })
+
+    it('ipquery builds self and ip URLs', () => {
+      const p = defaultProviders.find((x) => x.name === 'ipquery')!
+      expect(p.buildUrl({})).toBe('https://api.ipquery.io/?format=json')
+      expect(p.buildUrl({ ip: '1.2.3.4' })).toBe('https://api.ipquery.io/1.2.3.4')
+    })
+
+    it('ident-me only supports self mode', () => {
+      const p = defaultProviders.find((x) => x.name === 'ident-me')!
+      expect(p.modes).toEqual(['self'])
+      expect(p.buildUrl({})).toBe('https://ident.me/json')
     })
   })
 
@@ -184,6 +212,157 @@ describe('defaultProviders', () => {
       const result = p.parse(42 as any, {})
       expect(result.ip).toBe('')
       expect(result.provider).toBe('cloudflare-trace')
+    })
+
+    it('parseCountryIs extracts nested fields', () => {
+      const p = defaultProviders.find((x) => x.name === 'country-is')!
+      const result = p.parse(
+        {
+          ip: '8.8.8.8',
+          country: 'US',
+          city: 'Mountain View',
+          subdivision: 'CA',
+          location: { latitude: 37.4, longitude: -122.0, time_zone: 'America/Los_Angeles' },
+          asn: { number: 15169, organization: 'Google LLC' },
+        },
+        {}
+      )
+      expect(result).toMatchObject({
+        ip: '8.8.8.8',
+        countryCode: 'US',
+        region: 'CA',
+        city: 'Mountain View',
+        latitude: 37.4,
+        longitude: -122,
+        timezone: 'America/Los_Angeles',
+        asn: '15169',
+        organization: 'Google LLC',
+        provider: 'country-is',
+      })
+      expect(result.country).toBeUndefined()
+    })
+
+    it('parseIpWhoIs extracts nested fields', () => {
+      const p = defaultProviders.find((x) => x.name === 'ipwho-is')!
+      const result = p.parse(
+        {
+          ip: '1.1.1.1',
+          success: true,
+          country: 'Australia',
+          country_code: 'AU',
+          region: 'Queensland',
+          city: 'Brisbane',
+          latitude: -27.47,
+          longitude: 153.0,
+          timezone: { id: 'Australia/Brisbane' },
+          connection: { asn: 13335, org: 'Cloudflare, Inc.', isp: 'Cloudflare' },
+        },
+        {}
+      )
+      expect(result).toMatchObject({
+        ip: '1.1.1.1',
+        country: 'Australia',
+        countryCode: 'AU',
+        region: 'Queensland',
+        city: 'Brisbane',
+        isp: 'Cloudflare',
+        organization: 'Cloudflare, Inc.',
+        asn: '13335',
+        latitude: -27.47,
+        longitude: 153,
+        timezone: 'Australia/Brisbane',
+        provider: 'ipwho-is',
+      })
+    })
+
+    it('parseIpWhoIs rejects success:false payloads', () => {
+      const p = defaultProviders.find((x) => x.name === 'ipwho-is')!
+      expect(() =>
+        p.parse({ ip: '192.0.2.1', success: false, message: 'Reserved range' }, {})
+      ).toThrow('Reserved range')
+    })
+
+    it('parseIpQuery extracts nested fields and risk flags', () => {
+      const p = defaultProviders.find((x) => x.name === 'ipquery')!
+      const result = p.parse(
+        {
+          ip: '8.8.8.8',
+          isp: { asn: 'AS15169', org: 'Google LLC', isp: 'Google' },
+          location: {
+            country: 'United States',
+            country_code: 'US',
+            state: 'California',
+            city: 'Mountain View',
+            latitude: 37.4,
+            longitude: -122.0,
+            timezone: 'America/Los_Angeles',
+          },
+          risk: { is_proxy: false, is_vpn: true, is_tor: false },
+        },
+        {}
+      )
+      expect(result).toMatchObject({
+        ip: '8.8.8.8',
+        country: 'United States',
+        countryCode: 'US',
+        region: 'California',
+        city: 'Mountain View',
+        isp: 'Google',
+        organization: 'Google LLC',
+        asn: '15169',
+        latitude: 37.4,
+        longitude: -122,
+        timezone: 'America/Los_Angeles',
+        isProxy: false,
+        isVpn: true,
+        isTor: false,
+        provider: 'ipquery',
+      })
+    })
+
+    it('parseIpQuery rejects empty records', () => {
+      const p = defaultProviders.find((x) => x.name === 'ipquery')!
+      expect(() =>
+        p.parse(
+          {
+            ip: '192.0.2.1',
+            isp: { asn: 'AS0', org: '', isp: '' },
+            location: { country: '', country_code: '' },
+            risk: {},
+          },
+          {}
+        )
+      ).toThrow('响应缺少位置或网络信息')
+    })
+
+    it('parseIdentMe extracts fields', () => {
+      const p = defaultProviders.find((x) => x.name === 'ident-me')!
+      const result = p.parse(
+        {
+          ip: '108.62.160.225',
+          asn: 7203,
+          aso: 'Leaseweb USA, Inc.',
+          cc: 'US',
+          country: 'United States',
+          city: 'San Jose',
+          latitude: 37.38,
+          longitude: -121.88,
+          tz: 'America/Los_Angeles',
+        },
+        {}
+      )
+      expect(result).toMatchObject({
+        ip: '108.62.160.225',
+        asn: '7203',
+        organization: 'Leaseweb USA, Inc.',
+        countryCode: 'US',
+        country: 'United States',
+        city: 'San Jose',
+        latitude: 37.38,
+        longitude: -121.88,
+        timezone: 'America/Los_Angeles',
+        provider: 'ident-me',
+      })
     })
   })
 })
